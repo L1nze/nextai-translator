@@ -6,7 +6,7 @@ export function getManifest(browser: 'firefox' | 'chromium') {
         manifest_version: 3,
 
         name: 'NextAI Translator',
-        description: `NextAI-Translator is a browser extension that uses the ChatGPT API for translation.`,
+        description: `NextAI-Translator is a browser extension for translation powered by free MT services and LLM endpoints.`,
         version: version,
 
         icons: {
@@ -39,7 +39,7 @@ export function getManifest(browser: 'firefox' | 'chromium') {
             service_worker: 'src/browser-extension/background/index.ts',
         },
 
-        permissions: ['storage', 'contextMenus', 'webRequest'],
+        permissions: ['storage', 'contextMenus'],
 
         commands: {
             'open-popup': {
@@ -52,28 +52,21 @@ export function getManifest(browser: 'firefox' | 'chromium') {
         },
 
         host_permissions: [
-            'https://*.openai.com/',
-            'https://*.openai.azure.com/',
-            '*://speech.platform.bing.com/',
-            'https://*.minimax.chat/',
-            'https://*.githubusercontent.com/',
+            // Free machine-translation services
+            'https://translate.googleapis.com/',
+            'https://transmart.qq.com/',
+            'https://*.volcengine.com/',
+            'https://dict.cnki.net/',
+            'https://api.mymemory.translated.net/',
+            // LLM gateways kept in this build
+            'https://api.deepseek.com/',
+            // Language detection + word lookup
             'https://*.baidu.com/',
-            'https://api-edge.cognitive.microsofttranslator.com/',
-            'https://*.microsoft.com/',
             'https://*.google.com/',
             'https://*.googleapis.com/',
-            'https://*.moonshot.cn/',
-            'https://*.volces.com/',
-            'https://*.chatglm.cn/',
-            'https://*.cohere.ai/',
-            'https://*.deepseek.com/',
+            'https://*.microsoft.com/',
+            'https://api-edge.cognitive.microsofttranslator.com/',
             'https://api.dictionaryapi.dev/',
-            'https://*.siliconflow.cn/',
-            'https://dashscope.aliyuncs.com/',
-            'https://*.bigmodel.cn/',
-            'https://*.z.ai/',
-            'https://*.xiaomimimo.com/',
-            'https://opencode.ai/',
         ],
     }
 

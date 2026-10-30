@@ -1173,11 +1173,9 @@ function InnerTranslator(props: IInnerTranslatorProps) {
         }
     }, [showSettings])
 
-    const [isNotLogin, setIsNotLogin] = useState(false)
-
     /**
      * Add or remove word from collection.
-     * @param remove - Remove word from collection if true, otherwise add it to collection.
+     * @param remove - Remove word from collection if true, otherwise add it to the collection.
      */
     const onWordCollection = useCallback(
         async (remove: boolean) => {
@@ -1283,7 +1281,7 @@ function InnerTranslator(props: IInnerTranslatorProps) {
                             actionName: translateDeps.action.name,
                             actionMode: translateDeps.action.mode,
                             provider: translateDeps.provider ?? settings.provider,
-                            engineModel: translateDeps.engineModel ?? settings.apiModel,
+                            engineModel: translateDeps.engineModel,
                             wordMode: isWordModeRef.current,
                         })
                         historyEntryIdRef.current = history.id ?? null
@@ -1352,14 +1350,12 @@ function InnerTranslator(props: IInnerTranslatorProps) {
                 // console.debug('translate', sourceLang, targetLang, text)
                 await translate({
                     action,
+                    mode: action.mode === 'big-bang' ? undefined : action.mode,
                     signal,
                     text,
                     selectedWord,
                     detectFrom: sourceLang,
                     detectTo: targetLang,
-                    onStatusCode: (statusCode) => {
-                        setIsNotLogin(statusCode === 401 || statusCode === 403 || statusCode === 422)
-                    },
                     onMessage: async (message) => {
                         if (!message.content) {
                             return
@@ -1682,27 +1678,9 @@ function InnerTranslator(props: IInnerTranslatorProps) {
         if (!settings) {
             return
         }
-        if (settings.provider === 'OpenAI' && !settings.apiKeys) {
-            setShowSettings(true)
-            return
-        }
-        if (settings.provider === 'Azure' && !settings.azureAPIKeys) {
-            setShowSettings(true)
-            return
-        }
-        if (settings.provider === 'ChatGPT' && !settings.chatgptModel) {
-            setShowSettings(true)
-            return
-        }
-        if (settings.provider === 'MiniMax' && !settings.miniMaxAPIKey) {
-            setShowSettings(true)
-            return
-        }
-        if (settings.provider === 'Moonshot' && !settings.moonshotAPIKey) {
-            setShowSettings(true)
-            return
-        }
-        if (settings.provider === 'Groq' && !settings.groqAPIKey) {
+        // The free machine-translation services work out of the box; only a
+        // Custom endpoint selected without a base URL needs onboarding.
+        if (settings.provider === 'Custom' && !settings.customAPIURL) {
             setShowSettings(true)
             return
         }
@@ -2792,66 +2770,6 @@ function InnerTranslator(props: IInnerTranslatorProps) {
                                                 <CopyButton text={translatedText} styles={styles}></CopyButton>
                                             </div>
                                         )}
-                                    </div>
-                                )}
-                                {isNotLogin && settings?.provider === 'ChatGPT' && (
-                                    <div
-                                        style={{
-                                            fontSize: '12px',
-                                            color: theme.colors.contentPrimary,
-                                        }}
-                                    >
-                                        <span>{t('Please login to ChatGPT Web')}: </span>
-                                        <a
-                                            href='https://chat.openai.com'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                            style={{
-                                                color: theme.colors.contentSecondary,
-                                            }}
-                                        >
-                                            Login
-                                        </a>
-                                    </div>
-                                )}
-                                {isNotLogin && settings?.provider === 'Kimi' && !isDesktopApp() && (
-                                    <div
-                                        style={{
-                                            fontSize: '12px',
-                                            color: theme.colors.contentPrimary,
-                                        }}
-                                    >
-                                        <span>{t('Please login to Kimi Web')}: </span>
-                                        <a
-                                            href='https://kimi.moonshot.cn/'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                            style={{
-                                                color: theme.colors.contentSecondary,
-                                            }}
-                                        >
-                                            Login
-                                        </a>
-                                    </div>
-                                )}
-                                {isNotLogin && settings?.provider === 'ChatGLM' && !isDesktopApp() && (
-                                    <div
-                                        style={{
-                                            fontSize: '12px',
-                                            color: theme.colors.contentPrimary,
-                                        }}
-                                    >
-                                        <span>{t('Please login to ChatGLM Web')}: </span>
-                                        <a
-                                            href='https://chatglm.cn/'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                            style={{
-                                                color: theme.colors.contentSecondary,
-                                            }}
-                                        >
-                                            Login
-                                        </a>
                                     </div>
                                 )}
                             </div>

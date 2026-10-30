@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AbstractOpenAI } from './abstract-openai'
-import { Ollama } from './ollama'
 import { IMessageRequest } from './interfaces'
 import { fetchSSE, getSettings } from '../utils'
 
@@ -9,7 +8,7 @@ vi.mock('../utils', () => {
         defaultAPIURL: 'https://api.openai.com',
         defaultAPIURLPath: '/v1/chat/completions',
         fetchSSE: vi.fn(),
-        getSettings: vi.fn().mockResolvedValue({ noModelsAPISupport: false }),
+        getSettings: vi.fn().mockResolvedValue({ polishingSummarizeThinkingEnabled: true }),
     }
 })
 
@@ -51,6 +50,7 @@ function createMessageRequest() {
     const req: IMessageRequest = {
         rolePrompt: 'You are a translator',
         commandPrompt: 'Translate hello to Chinese',
+        mode: 'polishing',
         onMessage,
         onError,
         onFinished,
@@ -242,7 +242,7 @@ describe('AbstractOpenAI', () => {
         })
 
         it.each(['gpt-5.6', 'gpt-5.10'])('does not send minimal reasoning effort for %s', async (model) => {
-            vi.mocked(getSettings).mockResolvedValueOnce({ thinkingEnabled: true } as never)
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: true } as never)
             const engine = new TestOpenAIEngine(model)
             const { req } = createMessageRequest()
 
@@ -260,7 +260,7 @@ describe('AbstractOpenAI', () => {
         })
 
         it('does not send minimal reasoning effort for gpt-5.0 either', async () => {
-            vi.mocked(getSettings).mockResolvedValueOnce({ thinkingEnabled: true } as never)
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: true } as never)
             const engine = new TestOpenAIEngine('gpt-5.0')
             const { req } = createMessageRequest()
 
@@ -366,11 +366,11 @@ describe('AbstractOpenAI', () => {
         })
     })
 
-    describe('thinkingEnabled reasoning_effort gating', () => {
+    describe('polishingSummarizeThinkingEnabled reasoning_effort gating', () => {
         it('does not inject reasoning_effort:none for non-OpenAI providers (e.g. DeepSeek)', async () => {
             // Regression test for #1879: `reasoning_effort: 'none'` is only valid for OpenAI
             // GPT-5.1+ models. Other providers (DeepSeek, etc.) reject it.
-            vi.mocked(getSettings).mockResolvedValueOnce({ thinkingEnabled: false } as never)
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: false } as never)
             const engine = new TestOpenAIEngine('deepseek-chat', 'https://api.deepseek.com', '/v1/chat/completions')
             const { req } = createMessageRequest()
 
@@ -391,7 +391,7 @@ describe('AbstractOpenAI', () => {
         })
 
         it('injects reasoning_effort:none for GPT-5.1+ when thinking is disabled', async () => {
-            vi.mocked(getSettings).mockResolvedValueOnce({ thinkingEnabled: false } as never)
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: false } as never)
             const engine = new TestOpenAIEngine('gpt-5.1', 'https://example.com', '/v1/chat/completions')
             const { req } = createMessageRequest()
 
@@ -411,10 +411,11 @@ describe('AbstractOpenAI', () => {
             expect(vi.mocked(fetchSSE)).toHaveBeenCalled()
         })
 
-        it('does not inject reasoning_effort:none for GPT-5.1+ when thinking is enabled', async () => {
-            vi.mocked(getSettings).mockResolvedValueOnce({ thinkingEnabled: true } as never)
+        it.each(['polishing', 'summarize'])('does not inject reasoning_effort:none for %s', async (mode) => {
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: true } as never)
             const engine = new TestOpenAIEngine('gpt-5.1', 'https://example.com', '/v1/chat/completions')
             const { req } = createMessageRequest()
+            req.mode = mode
 
             vi.mocked(fetchSSE).mockImplementationOnce(async (input: string, options: MockFetchSSEOptions) => {
                 const payload = JSON.parse(options.body as string)
@@ -431,23 +432,14 @@ describe('AbstractOpenAI', () => {
             expect(vi.mocked(fetchSSE)).toHaveBeenCalled()
         })
 
-        it('injects reasoning_effort:none for Ollama so thinking can be disabled (#1881)', async () => {
-            // Regression test for #1881: Ollama / LM Studio servers honor `reasoning_effort: 'none'`
-            // to turn off thinking on hybrid models like Qwen3, so the Ollama engine must keep
-            // sending it even though the conservative base default only allows GPT-5.1+.
-            vi.mocked(getSettings).mockResolvedValue({
-                thinkingEnabled: false,
-                ollamaAPIURL: 'http://localhost:11434',
-                ollamaAPIModel: 'qwen3',
-                ollamaModelLifetimeInMemory: '5m',
-            } as never)
-            const engine = new Ollama()
+        it('disables reasoning for translation while polishing thinking is enabled', async () => {
+            vi.mocked(getSettings).mockResolvedValueOnce({ polishingSummarizeThinkingEnabled: true } as never)
+            const engine = new TestOpenAIEngine('gpt-5.1', 'https://example.com', '/v1/chat/completions')
             const { req } = createMessageRequest()
+            req.mode = 'translate'
 
             vi.mocked(fetchSSE).mockImplementationOnce(async (input: string, options: MockFetchSSEOptions) => {
-                expect(input).toBe('http://localhost:11434/v1/chat/completions')
                 const payload = JSON.parse(options.body as string)
-                expect(payload.model).toBe('qwen3')
                 expect(payload.reasoning_effort).toBe('none')
                 await options.onMessage(
                     JSON.stringify({

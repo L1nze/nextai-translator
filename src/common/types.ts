@@ -51,10 +51,6 @@ export type ProxyProtocol = 'HTTP' | 'HTTPS'
 
 export interface ISettings {
     automaticCheckForUpdates: boolean
-    apiKeys: string
-    apiURL: string
-    apiURLPath: string
-    apiModel: string
     provider: Provider
     // One shared LLM interface for polishing AND summarizing, kept apart
     // from the global (translation) provider so a free-MT global provider
@@ -62,24 +58,8 @@ export interface ISettings {
     polishingSummarizeUseSeparateProvider?: boolean
     polishingSummarizeProvider?: Provider
     polishingSummarizeAPIModel: string
-    chatgptModel: string
-    azureAPIKeys: string
-    azureAPIURL: string
-    azureAPIURLPath: string
-    azureAPIModel: string
-    azMaxWords: number
     enableBackgroundBlur: boolean
     enableMica: boolean // deprecated, please use enableBackgroundBlur
-    miniMaxGroupID: string
-    miniMaxAPIKey: string
-    miniMaxAPIModel: string
-    geminiAPIURL: string
-    geminiAPIKey: string
-    geminiAPIModel: string
-    moonshotAPIKey: string
-    moonshotAPIModel: string
-    deepSeekAPIKey: string
-    deepSeekAPIModel: string
     autoTranslate: boolean
     defaultTranslateMode: Exclude<TranslateMode, 'big-bang'> | 'nop'
     defaultTargetLanguage: string
@@ -123,58 +103,16 @@ export interface ISettings {
         }
         noProxy?: string
     }
-    customModelName?: string
-    ollamaAPIURL: string
-    ollamaAPIModel: string
-    ollamaCustomModelName: string
-    ollamaModelLifetimeInMemory: string
-    thinkingEnabled: boolean
-    groqAPIURL: string
-    groqAPIURLPath: string
-    groqAPIModel: string
-    groqAPIKey: string
-    groqCustomModelName: string
-    claudeAPIURL: string
-    claudeAPIURLPath: string
-    claudeAPIModel: string
-    claudeAPIKey: string
-    claudeCustomModelName: string
-    kimiAccessToken: string
-    kimiRefreshToken: string
-    chatglmAccessToken: string
-    chatglmRefreshToken: string
-    cohereAPIKey: string
-    cohereAPIModel: string
-    cerebrasAPIKey: string
-    cerebrasAPIModel: string
-    teamoRouterAPIKey: string
-    teamoRouterAPIModel: string
-    openRouterAPIKey: string
-    openRouterAPIModel: string
-    liteLLMAPIURL: string
-    liteLLMAPIKey: string
-    liteLLMAPIModel: string
-    siliconFlowAPIKey: string
-    siliconFlowAPIModel: string
-    dashScopeAPIKey: string
-    dashScopeAPIModel: string
-    zhipuAPIURL: string
-    zhipuAPIKey: string
-    zhipuAPIModel: string
-    mimoAPIKey: string
-    mimoAPIModel: string
+    polishingSummarizeThinkingEnabled: boolean
     customAPIURL: string
     customAPIURLPath: string
     customAPIKey: string
     customAPIModel: string
-    openCodeAPIKey: string
-    openCodeAPIModel: string
+    deepSeekAPIKey: string
+    deepSeekAPIModel: string
     fontSize: number
     uiFontSize: number
     iconSize: number
-    noModelsAPISupport: boolean
-    claudeThinking: boolean
-    claudeThinkingLevel: 'low' | 'medium' | 'high'
     useCompactLookup?: boolean
     showSelectionIcon?: boolean
 }

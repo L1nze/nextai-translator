@@ -65,18 +65,6 @@ export const isAWord = (langCode: string, text: string) => {
     return iterator.next().value?.segment === text
 }
 
-function getThinkingBudget(level: string): number {
-    switch (level) {
-        case 'low':
-            return 5000
-        case 'high':
-            return 20000
-        case 'medium':
-        default:
-            return 10000
-    }
-}
-
 export class QuoteProcessor {
     private quote: string
     public quoteStart: string
@@ -429,25 +417,12 @@ If you understand, say "yes", and then we will begin.`
         commandPrompt = `Only reply the result and nothing else. ${commandPrompt}:\n\n${contentPrompt.trimEnd()}`
     }
 
-    // Resolve Claude thinking settings
-    let thinkingBudget: number | undefined
-    if (effectiveProvider === 'Claude') {
-        const actionThinking = query.mode !== 'big-bang' ? query.action?.thinking : undefined
-        const actionThinkingLevel = query.mode !== 'big-bang' ? query.action?.thinkingLevel : undefined
-        const isThinking = actionThinking ?? settings.claudeThinking
-        const thinkingLevel = actionThinkingLevel ?? settings.claudeThinkingLevel ?? 'medium'
-        if (isThinking) {
-            thinkingBudget = getThinkingBudget(thinkingLevel)
-        }
-    }
-
     const engine = getEngine(effectiveProvider)
     await engine.sendMessage({
         signal: query.signal,
         rolePrompt,
         commandPrompt,
         modelOverride: effectiveModel,
-        thinkingBudget,
         sourceText: query.text,
         fromLang: query.mode === 'big-bang' ? undefined : query.detectFrom,
         toLang: query.mode === 'big-bang' ? undefined : query.detectTo,

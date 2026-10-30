@@ -414,7 +414,7 @@ export async function runFreeTranslation(req: IMessageRequest, opts: IFreeTransl
     try {
         if (req.mode && req.mode !== 'translate') {
             throw new Error(
-                `${label} only supports translation. Switch to an LLM provider (e.g. OpenAI) for polishing, summarizing or code explanation.`
+                `${label} only supports translation. Switch to an LLM provider (e.g. DeepSeek) for polishing, summarizing or code explanation.`
             )
         }
         const text = (req.sourceText ?? '').trim()
@@ -447,18 +447,37 @@ export async function runFreeTranslation(req: IMessageRequest, opts: IFreeTransl
     }
 }
 
-export async function fetchJson(label: string, url: string, init: RequestInit): Promise<unknown> {
+export async function fetchJson(label: string, url: string, init: RequestInit, timeoutMs = 20000): Promise<unknown> {
     const fetcher = getUniversalFetch()
-    const response = await fetcher(url, init)
-    if (!response.ok) {
-        if (response.status === 429) {
-            throw new Error(`${label} is rate limiting requests, please retry later`)
-        }
-        throw new Error(`${label} request failed with status ${response.status}`)
-    }
+    // Free endpoints sit behind the GFW or touchy WAFs: a dropped SYN or a
+    // blackholed response hangs the fetch forever without erroring, which
+    // leaves the UI spinning on "Translating..." indefinitely. Bound the
+    // whole request (headers AND body) so a hung connection surfaces as a
+    // timeout error instead.
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
     try {
-        return await response.json()
-    } catch {
-        throw new Error(`${label} returned an unparsable response`)
+        const response = await fetcher(url, { ...init, signal: controller.signal })
+        if (!response.ok) {
+            if (response.status === 429) {
+                throw new Error(`${label} is rate limiting requests, please retry later`)
+            }
+            throw new Error(`${label} request failed with status ${response.status}`)
+        }
+        try {
+            return await response.json()
+        } catch (e) {
+            if (controller.signal.aborted) {
+                throw new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`)
+            }
+            throw new Error(`${label} returned an unparsable response`)
+        }
+    } catch (e) {
+        if (controller.signal.aborted) {
+            throw new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`)
+        }
+        throw e
+    } finally {
+        clearTimeout(timer)
     }
 }

@@ -13,7 +13,6 @@ export interface IMessageRequest {
     rolePrompt: string
     commandPrompt: string
     modelOverride?: string
-    thinkingBudget?: number
     // Raw translation payload for non-LLM engines (free machine-translation
     // services read the original text and language codes from these instead
     // of parsing the LLM prompts). LLM engines ignore them.

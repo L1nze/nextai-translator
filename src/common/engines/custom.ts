@@ -7,7 +7,7 @@ import { IModel } from './interfaces'
 // A fully user-configured OpenAI-compatible endpoint. The base URL, path and
 // API key all come from settings, so this works with any gateway that speaks
 // the OpenAI Chat Completions (or Responses) protocol: self-hosted vLLM,
-// one-api/new-api relays, national-cloud mirrors, OpenCode, Kimi Coding, etc.
+// one-api/new-api relays, national-cloud mirrors, Kimi Coding, etc.
 // The API key is optional because local gateways often run without auth.
 export class Custom extends AbstractOpenAI {
     supportCustomModel(): boolean {

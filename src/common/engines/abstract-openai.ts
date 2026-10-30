@@ -52,37 +52,6 @@ export abstract class AbstractOpenAI extends AbstractEngine {
         if (!apiKey) {
             return []
         }
-        const settings = await getSettings()
-        if (settings.noModelsAPISupport) {
-            return [
-                { name: 'gpt-5.6', id: 'gpt-5.6' },
-                { name: 'gpt-5.1', id: 'gpt-5.1' },
-                { name: 'gpt-5', id: 'gpt-5' },
-                { name: 'gpt-5-mini (recommended)', id: 'gpt-5-mini' },
-                { name: 'gpt-5-nano', id: 'gpt-5-nano' },
-                { name: 'gpt-4.1', id: 'gpt-4.1' },
-                { name: 'gpt-4.1-mini', id: 'gpt-4.1-mini' },
-                { name: 'gpt-4o-mini', id: 'gpt-4o-mini' },
-                { name: 'gpt-3.5-turbo-1106', id: 'gpt-3.5-turbo-1106' },
-                { name: 'gpt-3.5-turbo', id: 'gpt-3.5-turbo' },
-                { name: 'gpt-3.5-turbo-0613', id: 'gpt-3.5-turbo-0613' },
-                { name: 'gpt-3.5-turbo-0301', id: 'gpt-3.5-turbo-0301' },
-                { name: 'gpt-3.5-turbo-16k', id: 'gpt-3.5-turbo-16k' },
-                { name: 'gpt-3.5-turbo-16k-0613', id: 'gpt-3.5-turbo-16k-0613' },
-                { name: 'gpt-4', id: 'gpt-4' },
-                { name: 'gpt-4o', id: 'gpt-4o' },
-                { name: 'gpt-4-turbo', id: 'gpt-4-turbo' },
-                { name: 'gpt-4-turbo-2024-04-09', id: 'gpt-4-turbo-2024-04-09' },
-                { name: 'gpt-4-turbo-preview', id: 'gpt-4-turbo-preview' },
-                { name: 'gpt-4-0125-preview ', id: 'gpt-4-0125-preview' },
-                { name: 'gpt-4-1106-preview', id: 'gpt-4-1106-preview' },
-                { name: 'gpt-4-0314', id: 'gpt-4-0314' },
-                { name: 'gpt-4-0613', id: 'gpt-4-0613' },
-                { name: 'gpt-4-32k', id: 'gpt-4-32k' },
-                { name: 'gpt-4-32k-0314', id: 'gpt-4-32k-0314' },
-                { name: 'gpt-4-32k-0613', id: 'gpt-4-32k-0613' },
-            ]
-        }
         const apiKey_ = apiKey.split(',')[0]
         const apiUrl = await this.getAPIURL()
         const url = urlJoin(apiUrl, '/v1/models')
@@ -210,7 +179,9 @@ export abstract class AbstractOpenAI extends AbstractEngine {
         const isChatAPI = await this.isChatAPI()
         const body = await this.getBaseRequestBody(model)
         const settings = await getSettings()
-        if (!settings.thinkingEnabled && this.supportsReasoningEffortNone(model)) {
+        const thinkingEnabled =
+            (req.mode === 'polishing' || req.mode === 'summarize') && settings.polishingSummarizeThinkingEnabled
+        if (!thinkingEnabled && this.supportsReasoningEffortNone(model)) {
             body['reasoning_effort'] = 'none'
         }
         if (useResponsesAPI) {

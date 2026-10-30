@@ -270,8 +270,8 @@ fn on_mouse_event(event: &mouce::common::MouseEvent) {
                     {
                         *SELECTED_TEXT.lock() = selected_text;
                     }
-                    // The selection icon is optional: with it off, users
-                    // trigger translation purely via the global hotkey.
+                    // Selection icons are disabled by the settings migration;
+                    // global-hotkey translation remains available.
                     let show_selection_icon = config::get_config()
                         .ok()
                         .and_then(|c| c.show_selection_icon)
