@@ -1,0 +1,174 @@
+/* """原文、译文与空白占位的排版。""" */
+.nt-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--nt-panel);
+    border: 1px solid var(--nt-line);
+    box-shadow: var(--nt-shadow);
+    border-radius: 16px;
+    overflow: hidden;
+}
+.nt-editor {
+    transition:
+        border-color 0.14s,
+        box-shadow 0.14s;
+}
+.nt-editor:focus-within {
+    border-color: var(--nt-stroke);
+    box-shadow: 0 0 0 3px #6867ec0d;
+}
+.nt-writing {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 16px 18px 2px;
+}
+.nt-writing textarea,
+.nt-mirror {
+    display: block;
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: 0;
+    background: none;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: var(--nt-text);
+    line-height: 1.75;
+    font-weight: 400;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    resize: none;
+    outline: 0;
+}
+.nt-writing textarea::placeholder {
+    color: var(--nt-faint);
+    opacity: 1;
+}
+.nt-writing[data-code='true'] > * {
+    font-family: Consolas, monospace;
+}
+.nt-mirror {
+    color: transparent;
+    pointer-events: none;
+}
+.nt-mirror mark {
+    color: transparent;
+    background: var(--nt-soft);
+    border-radius: 3px;
+}
+.nt-editor-foot {
+    padding: 10px 14px 13px 11px;
+    gap: 10px;
+    justify-content: space-between;
+}
+.nt-count {
+    font-size: 12px;
+    color: var(--nt-faint);
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.nt-editor-foot [role='status'] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--nt-muted);
+    margin-left: 8px;
+}
+.nt-result header {
+    justify-content: space-between;
+    padding: 10px 12px 5px 18px;
+    min-height: 32px;
+    gap: 10px;
+}
+.nt-result h2 {
+    margin: 0;
+    gap: 7px;
+    color: var(--nt-accent);
+    font-size: 14px;
+    font-weight: 600;
+}
+.nt-result small {
+    color: var(--nt-muted);
+    margin-right: auto;
+}
+.nt-output {
+    flex: 1;
+    overflow: auto;
+    padding: 5px 18px 18px;
+    font-size: var(--nt-text);
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+}
+.nt-output,
+.nt-output *,
+.nt-failure span {
+    user-select: text;
+}
+.nt-output pre {
+    white-space: pre;
+    overflow: auto;
+}
+.nt-output p:first-child {
+    margin-top: 0;
+}
+.nt-output a {
+    color: var(--nt-accent);
+}
+.nt-line {
+    white-space: pre-wrap;
+    min-height: 1.75em;
+}
+.nt-line + .nt-line {
+    margin-top: 0.35em;
+}
+.nt-caret {
+    display: inline-block;
+    background: var(--nt-accent);
+    height: 1em;
+    width: 2px;
+    margin-left: 2px;
+    animation: nt-breathe 0.9s infinite;
+}
+.nt-empty,
+.nt-failure {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 0;
+}
+.nt-empty {
+    padding-bottom: 38px;
+    font-size: 13px;
+    color: var(--nt-faint);
+}
+.nt-empty svg {
+    max-height: 62%;
+    color: var(--nt-accent);
+}
+.nt-failure {
+    color: var(--nt-danger);
+    padding: 16px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+.nt-failure span {
+    max-height: 95px;
+    overflow: auto;
+}
+.nt-failure button {
+    font-weight: 600;
+    color: var(--nt-accent);
+    padding: 6px 16px;
+    background: var(--nt-soft);
+    border-radius: 8px;
+}

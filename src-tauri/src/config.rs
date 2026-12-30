@@ -1,4 +1,6 @@
+//! """读取桌面设置，串行合并修改并刷新内存缓存。"""
 use parking_lot::Mutex;
+use std::path::PathBuf;
 use tauri::Manager;
 use tauri::{path::BaseDirectory, AppHandle};
 
@@ -9,35 +11,13 @@ use crate::APP_HANDLE;
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, specta::Type, tauri_specta::Event)]
 pub struct ConfigUpdatedEvent;
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub enum ProxyProtocol {
-    HTTP,
-    HTTPS,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct BasicAuth {
-    pub username: Option<String>,
-    pub password: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct ProxyConfig {
-    pub enabled: Option<bool>,
-    pub protocol: Option<ProxyProtocol>,
-    pub server: Option<String>,
-    pub port: Option<String>,
-    pub basic_auth: Option<BasicAuth>,
-    pub no_proxy: Option<String>,
-}
-
 #[derive(Debug, Default, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     pub hotkey: Option<String>,
     pub display_window_hotkey: Option<String>,
     pub ocr_hotkey: Option<String>,
+    pub quick_translator_hotkey: Option<String>,
     pub writing_hotkey: Option<String>,
     pub writing_newline_hotkey: Option<String>,
     pub restore_previous_position: Option<bool>,
@@ -45,7 +25,6 @@ pub struct Config {
     pub allow_using_clipboard_when_selected_text_not_available: Option<bool>,
     pub automatic_check_for_updates: Option<bool>,
     pub hide_the_icon_in_the_dock: Option<bool>,
-    pub proxy: Option<ProxyConfig>,
     pub use_compact_lookup: Option<bool>,
     pub show_selection_icon: Option<bool>,
 }
@@ -72,10 +51,11 @@ pub fn get_config_by_app(app: &AppHandle) -> Result<Config, Box<dyn std::error::
 }
 
 pub fn _get_config_by_app(app: &AppHandle) -> Result<Config, Box<dyn std::error::Error>> {
-    if let Some(config_cache) = &*CONFIG_CACHE.lock() {
+    let mut cache = CONFIG_CACHE.lock();
+    if let Some(config_cache) = cache.as_ref() {
         return Ok(config_cache.clone());
     }
-    let config_content = get_config_content_by_app(app)?;
+    let config_content = read_settings(app)?;
     // A config that fails typed deserialization (e.g. a field written with a
     // wrong type by some older version) must never prevent startup: the very
     // first get_config() happens while building the tray, before any window
@@ -86,84 +66,53 @@ pub fn _get_config_by_app(app: &AppHandle) -> Result<Config, Box<dyn std::error:
         println!("config.json does not match the expected schema ({e}), using defaults");
         Config::default()
     });
-    CONFIG_CACHE.lock().replace(config.clone());
+    cache.replace(config.clone());
     Ok(config)
 }
 
-#[tauri::command]
-#[specta::specta]
 pub fn clear_config_cache() {
     CONFIG_CACHE.lock().take();
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn get_config_content() -> String {
-    if let Some(app) = APP_HANDLE.get() {
-        return get_config_content_by_app(app).unwrap_or_else(|_| "{}".to_string());
-    } else {
-        return "{}".to_string();
-    }
+/// Locate the current and legacy configuration folders.
+fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let base = app
+        .path()
+        .resolve("", BaseDirectory::Config)
+        .map_err(|e| e.to_string())?;
+    let dir = base.join("xyz.yetone.apps.openai-translator");
+    let legacy = base.join("xyz.yetone.apps.nextai-translator");
+    crate::config_file::prepare(&legacy, &dir).map_err(|e| e.to_string())?;
+    Ok(dir)
 }
 
-// Everything below returns Err instead of unwrapping: get_config() is also
-// reached from mouse-hook callbacks (an extern "system" boundary) and from
-// tray creation on the main thread, where any panic kills the whole process.
-pub fn get_config_content_by_app(app: &AppHandle) -> Result<String, String> {
-    let app_paths = app.path();
-    let app_config_dir = app_paths
-        .resolve("xyz.yetone.apps.openai-translator", BaseDirectory::Config)
-        .map_err(|e| format!("failed to resolve config dir: {}", e))?;
-    if !app_config_dir.exists() {
-        let old_config_dir = app_paths
-            .resolve("xyz.yetone.apps.nextai-translator", BaseDirectory::Config)
-            .map_err(|e| format!("failed to resolve config dir: {}", e))?;
-        if old_config_dir.exists() {
-            if std::fs::rename(&old_config_dir, &app_config_dir).is_err() {
-                if let Err(e) = std::fs::create_dir_all(&app_config_dir) {
-                    return Err(format!("failed to create config dir: {}", e));
-                }
-                if let Ok(entries) = std::fs::read_dir(&old_config_dir) {
-                    for entry in entries.flatten() {
-                        let target_path = app_config_dir.join(entry.file_name());
-                        if let Ok(file_type) = entry.file_type() {
-                            if file_type.is_file() {
-                                let _ = std::fs::copy(entry.path(), &target_path);
-                            }
-                        }
-                    }
-                }
-                let _ = std::fs::remove_dir_all(&old_config_dir);
-            }
-        } else {
-            if let Err(e) = std::fs::create_dir_all(&app_config_dir) {
-                return Err(format!("failed to create config dir: {}", e));
-            }
-        }
-    }
-    let config_path = app_config_dir.join("config.json");
-    if config_path.exists() {
-        match std::fs::read_to_string(&config_path) {
-            Ok(content) => {
-                if serde_json::from_str::<serde_json::Value>(&content).is_ok() {
-                    Ok(content)
-                } else {
-                    // The file is not valid JSON - typically truncated by a
-                    // crash or power loss in the middle of a settings save.
-                    // It survives uninstall/reinstall, so without recovery
-                    // here every version of the app crashes at launch
-                    // forever. Keep the bytes for manual recovery and start
-                    // over with defaults.
-                    let _ =
-                        std::fs::rename(&config_path, app_config_dir.join("config.json.corrupted"));
-                    let _ = std::fs::write(&config_path, "{}");
-                    Ok("{}".to_string())
-                }
-            }
-            Err(_) => Err("Failed to read config file".to_string()),
-        }
+/// Read valid JSON or recover a damaged file.
+fn read_settings(app: &AppHandle) -> Result<String, String> {
+    crate::config_file::read(&config_dir(app)?).map_err(|e| e.to_string())
+}
+
+/// Read settings without racing another window's save.
+#[tauri::command]
+#[specta::specta]
+pub fn get_config_content(app: AppHandle) -> Result<String, String> {
+    let _guard = CONFIG_CACHE.lock();
+    read_settings(&app)
+}
+
+/// Atomically apply only the changed settings.
+#[tauri::command]
+#[specta::specta]
+pub fn save_config(app: AppHandle, changes: String) -> Result<(), String> {
+    let mut cache = CONFIG_CACHE.lock();
+    let dir = config_dir(&app)?;
+    let (data, rebind) = crate::config_file::merged(&dir, &changes).map_err(|e| e.to_string())?;
+    let save = || crate::config_file::replace(&dir, &data).map_err(|e| e.to_string());
+    if rebind {
+        let next: Config = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+        crate::shortcuts::apply(&app, &next, save)?;
     } else {
-        std::fs::write(config_path, "{}").map_err(|e| format!("failed to write default config: {}", e))?;
-        Ok("{}".to_string())
+        save()?;
     }
+    cache.take();
+    Ok(())
 }

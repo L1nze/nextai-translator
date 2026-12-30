@@ -44,11 +44,11 @@ export class DeepSeek extends AbstractOpenAI {
     }
 
     async getAPIModel(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         return settings.deepSeekAPIModel
     }
     async getAPIKey(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         return settings.deepSeekAPIKey
     }
     async getAPIURL(): Promise<string> {

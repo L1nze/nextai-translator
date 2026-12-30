@@ -31,7 +31,7 @@ export class MyMemory extends AbstractFreeMT {
             label: this.serviceName,
             chunk: 450,
             max: 4000,
-            makeChunkTranslator: async () => {
+            makeChunkTranslator: async (signal) => {
                 const target = myMemoryTargetLang(req.toLang)
                 return async (chunk) => {
                     const url =
@@ -39,7 +39,7 @@ export class MyMemory extends AbstractFreeMT {
                         encodeURIComponent(chunk) +
                         '&langpair=Autodetect%7C' +
                         encodeURIComponent(target)
-                    const data = await fetchJson(this.serviceName, url, { method: 'GET' })
+                    const data = await fetchJson(this.serviceName, url, { method: 'GET', signal })
                     return parseMyMemoryText(data)
                 }
             },

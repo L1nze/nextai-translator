@@ -3,10 +3,17 @@ import { urlJoin } from 'url-join-ts'
 import { getRecommendedOpenAIAPIPath, OPENAI_RESPONSES_API_PATH } from '../openai-api-path'
 import { getUniversalFetch } from '../universal-fetch'
 import { defaultAPIURL, defaultAPIURLPath, fetchSSE, getSettings } from '../utils'
+import type { ISettings } from '../types'
+import { OpenAIStream } from './openaiStream'
 import { AbstractEngine } from './abstract-engine'
 import { IMessageRequest, IModel } from './interfaces'
 
 export abstract class AbstractOpenAI extends AbstractEngine {
+    /** Keep credentials and model in one snapshot. */
+    constructor(protected readonly settings?: ISettings) {
+        super()
+    }
+
     private isResponsesAPIPath(apiURLPath: string): boolean {
         return /\/responses\b/.test(apiURLPath)
     }
@@ -23,29 +30,6 @@ export abstract class AbstractOpenAI extends AbstractEngine {
             return false
         }
         return getRecommendedOpenAIAPIPath(model) === OPENAI_RESPONSES_API_PATH
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private extractResponseOutputText(resp: any): string {
-        if (typeof resp?.response?.output_text === 'string') {
-            return resp.response.output_text
-        }
-        if (!Array.isArray(resp?.response?.output)) {
-            return ''
-        }
-
-        const texts: string[] = []
-        for (const item of resp.response.output) {
-            if (!Array.isArray(item?.content)) {
-                continue
-            }
-            for (const part of item.content) {
-                if (part?.type === 'output_text' && typeof part?.text === 'string') {
-                    texts.push(part.text)
-                }
-            }
-        }
-        return texts.join('')
     }
 
     async listModels(apiKey: string | undefined): Promise<IModel[]> {
@@ -101,7 +85,7 @@ export abstract class AbstractOpenAI extends AbstractEngine {
             'User-Agent':
                 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) chatall/1.29.40 Chrome/114.0.5735.134 Safari/537.36',
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         }
     }
 
@@ -178,7 +162,7 @@ export abstract class AbstractOpenAI extends AbstractEngine {
         const headers = await this.getHeaders()
         const isChatAPI = await this.isChatAPI()
         const body = await this.getBaseRequestBody(model)
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         const thinkingEnabled =
             (req.mode === 'polishing' || req.mode === 'summarize') && settings.polishingSummarizeThinkingEnabled
         if (!thinkingEnabled && this.supportsReasoningEffortNone(model)) {
@@ -228,140 +212,17 @@ export abstract class AbstractOpenAI extends AbstractEngine {
             ]
             body['messages'] = messages
         }
-        let finished = false // finished can be called twice because event.data is 1. "finish_reason":"stop"; 2. [DONE]
-        let responsesHasStreamedText = false
+        const stream = new OpenAIStream(req, useResponsesAPI, isChatAPI)
         await fetchSSE(url, {
             method: 'POST',
             headers,
             body: JSON.stringify(body),
             signal: req.signal,
-            onMessage: async (msg) => {
-                if (finished) return
-                let resp
-                try {
-                    resp = JSON.parse(msg)
-                    // eslint-disable-next-line no-empty, @typescript-eslint/no-explicit-any
-                } catch (e: any) {
-                    // avoid `Unexpected token 'D', "[DONE]" is not valid JSON`
-                    if (msg.trim() !== '[DONE]') {
-                        req.onError?.(e?.message ?? 'Cannot parse response JSON')
-                    }
-
-                    req.onFinished('stop')
-                    finished = true
-                    return
-                }
-
-                if (useResponsesAPI) {
-                    const { type } = resp
-                    if (type === 'response.output_text.delta') {
-                        const { delta = '' } = resp
-                        responsesHasStreamedText = true
-                        if (delta) {
-                            await req.onMessage({ content: delta, role: 'assistant' })
-                        }
-                        return
-                    }
-                    if (type === 'response.output_text.done') {
-                        const { text = '' } = resp
-                        if (!responsesHasStreamedText && text) {
-                            await req.onMessage({ content: text, role: 'assistant' })
-                        }
-                        return
-                    }
-                    if (type === 'response.completed') {
-                        if (!responsesHasStreamedText) {
-                            const outputText = this.extractResponseOutputText(resp)
-                            if (outputText) {
-                                await req.onMessage({ content: outputText, role: 'assistant' })
-                            }
-                        }
-                        req.onFinished('stop')
-                        finished = true
-                        return
-                    }
-                    if (type === 'response.incomplete') {
-                        const reason = resp?.response?.incomplete_details?.reason ?? 'incomplete'
-                        req.onFinished(reason)
-                        finished = true
-                        return
-                    }
-                    if (type === 'response.failed' || type === 'error') {
-                        const errorMessage =
-                            resp?.response?.error?.message ?? resp?.error?.message ?? resp?.message ?? 'Unknown error'
-                        req.onError?.(errorMessage)
-                        req.onFinished('error')
-                        finished = true
-                        return
-                    }
-                    return
-                }
-
-                const { x_groq } = resp
-
-                if (x_groq && x_groq.error) {
-                    req.onError?.(x_groq.error)
-                }
-
-                const { choices } = resp
-                if (!choices || choices.length === 0) {
-                    return
-                }
-                const { finish_reason: finishReason } = choices[0]
-                if (finishReason) {
-                    req.onFinished(finishReason)
-                    finished = true
-                    return
-                }
-
-                let targetTxt = ''
-                if (!isChatAPI) {
-                    // It's used for Azure OpenAI Service's legacy parameters.
-                    targetTxt = choices[0].text
-
-                    await req.onMessage({ content: targetTxt, role: '' })
-                } else {
-                    const { content = '', role } = choices[0].delta
-
-                    targetTxt = content
-
-                    await req.onMessage({ content: targetTxt, role })
-                }
-            },
-            onError: (err) => {
-                if (err instanceof Error) {
-                    req.onError(err.message)
-                    return
-                }
-                if (typeof err === 'string') {
-                    req.onError(err)
-                    return
-                }
-                if (typeof err === 'object') {
-                    const { detail } = err
-                    if (detail) {
-                        req.onError(detail)
-                        return
-                    }
-                }
-                const { error } = err
-                if (error instanceof Error) {
-                    req.onError(error.message)
-                    return
-                }
-                if (typeof error === 'object') {
-                    const { message } = error
-                    if (message) {
-                        if (typeof message === 'string') {
-                            req.onError(message)
-                        } else {
-                            req.onError(JSON.stringify(message))
-                        }
-                        return
-                    }
-                }
-                req.onError('Unknown error')
-            },
+            onStatusCode: req.onStatusCode,
+            onMessage: (data) => stream.receive(data),
+            onError: (error) => stream.fail(error),
+            isDone: () => stream.done,
         })
+        if (!stream.done) stream.fail('Response ended before completion')
     }
 }

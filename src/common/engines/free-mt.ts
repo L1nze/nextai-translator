@@ -406,78 +406,60 @@ export interface IFreeTranslateOptions {
     makeChunkTranslator: (signal: AbortSignal) => Promise<(chunk: string) => Promise<string>>
 }
 
-// Drives one free-MT translation through the shared pipeline: mode check,
-// length check, chunking, polite sequential requests, incremental emission
-// through onMessage. All failures surface via onError + onFinished('error').
+/** Validate input before contacting the provider. */
+function translationChunks(req: IMessageRequest, { label, max, chunk }: IFreeTranslateOptions) {
+    if (req.mode && req.mode !== 'translate') {
+        throw new Error(`${label} only supports translation. Switch to an LLM provider for this action.`)
+    }
+    const text = (req.sourceText ?? '').trim()
+    if (!text) throw new Error('Nothing to translate')
+    if (text.length > max)
+        throw new Error(`${label} cannot translate more than ${max} characters at once (got ${text.length})`)
+    return splitChunks(text, chunk)
+}
+
+/** Stop before and after each asynchronous provider operation. */
 export async function runFreeTranslation(req: IMessageRequest, opts: IFreeTranslateOptions): Promise<void> {
-    const { label, chunk, max, makeChunkTranslator } = opts
+    const { signal } = req
     try {
-        if (req.mode && req.mode !== 'translate') {
-            throw new Error(
-                `${label} only supports translation. Switch to an LLM provider (e.g. DeepSeek) for polishing, summarizing or code explanation.`
-            )
+        if (signal.aborted) return req.onFinished('cancelled')
+        const chunks = translationChunks(req, opts)
+        const translateChunk = await opts.makeChunkTranslator(signal)
+        for (const [index, chunk] of chunks.entries()) {
+            if (index && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 200))
+            if (signal.aborted) return req.onFinished('cancelled')
+            const translated = await translateChunk(chunk)
+            if (signal.aborted) return req.onFinished('cancelled')
+            if (translated) await req.onMessage({ content: translated, role: 'assistant' })
         }
-        const text = (req.sourceText ?? '').trim()
-        if (!text) {
-            throw new Error('Nothing to translate')
-        }
-        if (text.length > max) {
-            throw new Error(`${label} cannot translate more than ${max} characters at once (got ${text.length})`)
-        }
-        const translateChunk = await makeChunkTranslator(req.signal)
-        const chunks = splitChunks(text, chunk)
-        for (let i = 0; i < chunks.length; i++) {
-            if (req.signal.aborted) {
-                req.onFinished('stop')
-                return
-            }
-            // Polite pacing between sequential chunks, like zotero-pdf-translate.
-            if (i > 0) {
-                await new Promise((resolve) => setTimeout(resolve, 200))
-            }
-            const translated = await translateChunk(chunks[i])
-            if (translated) {
-                await req.onMessage({ content: translated, role: 'assistant' })
-            }
-        }
-        req.onFinished('stop')
-    } catch (e) {
-        req.onError(e instanceof Error ? e.message : String(e))
+        req.onFinished(signal.aborted ? 'cancelled' : 'stop')
+    } catch (error) {
+        if (signal.aborted) return req.onFinished('cancelled')
+        req.onError(error instanceof Error ? error.message : String(error))
         req.onFinished('error')
     }
 }
 
+/** Apply both cancellation and timeout through response decoding. */
 export async function fetchJson(label: string, url: string, init: RequestInit, timeoutMs = 20000): Promise<unknown> {
-    const fetcher = getUniversalFetch()
-    // Free endpoints sit behind the GFW or touchy WAFs: a dropped SYN or a
-    // blackholed response hangs the fetch forever without erroring, which
-    // leaves the UI spinning on "Translating..." indefinitely. Bound the
-    // whole request (headers AND body) so a hung connection surfaces as a
-    // timeout error instead.
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const abort = () => controller.abort()
+    if (init.signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
+    init.signal?.addEventListener('abort', abort, { once: true })
+    const timer = setTimeout(abort, timeoutMs)
     try {
-        const response = await fetcher(url, { ...init, signal: controller.signal })
-        if (!response.ok) {
-            if (response.status === 429) {
-                throw new Error(`${label} is rate limiting requests, please retry later`)
-            }
-            throw new Error(`${label} request failed with status ${response.status}`)
-        }
-        try {
-            return await response.json()
-        } catch (e) {
-            if (controller.signal.aborted) {
-                throw new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`)
-            }
-            throw new Error(`${label} returned an unparsable response`)
-        }
-    } catch (e) {
-        if (controller.signal.aborted) {
+        const response = await getUniversalFetch()(url, { ...init, signal: controller.signal })
+        if (response.status === 429) throw new Error(`${label} is rate limiting requests, please retry later`)
+        if (!response.ok) throw new Error(`${label} request failed with status ${response.status}`)
+        return await response.json()
+    } catch (error) {
+        if (init.signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
+        if (controller.signal.aborted)
             throw new Error(`${label} request timed out after ${Math.round(timeoutMs / 1000)}s`)
-        }
-        throw e
+        if (error instanceof SyntaxError) throw new Error(`${label} returned an unparsable response`)
+        throw error
     } finally {
         clearTimeout(timer)
+        init.signal?.removeEventListener('abort', abort)
     }
 }

@@ -1,0 +1,5 @@
+{
+  "identifier": "writing-indicator",
+  "windows": ["writing_indicator"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

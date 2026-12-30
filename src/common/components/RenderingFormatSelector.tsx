@@ -1,5 +1,5 @@
 import { Select, SelectProps } from 'baseui-sd/select'
-import { ActionOutputRenderingFormat } from '../internal-services/db'
+import { ActionOutputRenderingFormat } from '../services/db'
 
 export interface IRenderingFormatSelector extends Omit<SelectProps, 'value' | 'onChange'> {
     value?: ActionOutputRenderingFormat

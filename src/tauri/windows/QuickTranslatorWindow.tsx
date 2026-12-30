@@ -12,13 +12,14 @@ import { setupAnalysis } from '../../common/analysis'
 import { useTheme } from '../../common/hooks/useTheme'
 import { PREFIX } from '../../common/constants'
 import { commands } from '../bindings'
-import '../../common/i18n.js'
+import { useInterfaceLanguage } from '../../common/hooks/useInterfaceLanguage'
 
 const engine = new Styletron({
     prefix: `${PREFIX}-styletron-`,
 })
 
 export function QuickTranslatorWindow() {
+    useInterfaceLanguage()
     const { theme } = useTheme()
 
     useEffect(() => {
@@ -32,11 +33,12 @@ export function QuickTranslatorWindow() {
         return ctx as AxContext
     }, [])
 
+    const [tick, setTick] = useState(0)
+
     const hide = useCallback(() => {
+        setTick(0)
         commands.hideQuickTranslatorWindow()
     }, [])
-
-    const [tick, setTick] = useState(0)
 
     useEffect(() => {
         let unlisten: UnlistenFn | undefined
@@ -45,6 +47,7 @@ export function QuickTranslatorWindow() {
             unlisten = await listen('quick-translator-shown', () => {
                 setTick((n) => n + 1)
             })
+            if (cancelled) return unlisten()
             // Race recovery: on Windows this window is created lazily on the
             // first hotkey press, so the first `quick-translator-shown` emit
             // happens before this listener is wired up. If the window is

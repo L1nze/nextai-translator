@@ -4,35 +4,9 @@ import { TTSProvider } from './tts/types'
 import { Provider } from './engines'
 import { LangCode } from './lang'
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-interface ISync {
-    get(keys: string[]): Promise<Record<string, any>>
-    set(items: Record<string, any>): Promise<void>
-}
-
-interface IStorage {
-    sync: ISync
-}
-
-interface IRuntimeOnMessage {
-    addListener(callback: (message: any, sender: any, sendResponse: any) => void): void
-    removeListener(callback: (message: any, sender: any, sendResponse: any) => void): void
-}
-
-interface IRuntime {
-    onMessage: IRuntimeOnMessage
-    sendMessage(message: any): void
-    getURL(path: string): string
-}
-
-interface II18n {
-    detectLanguage(text: string): Promise<{ languages: { language: string; percentage: number }[] }>
-}
-
-export interface IBrowser {
-    storage: IStorage
-    runtime: IRuntime
-    i18n: II18n
+export interface ISettingsStorage {
+    get(keys: string[]): Promise<Partial<ISettings>>
+    set(items: Partial<ISettings>): Promise<void>
 }
 
 export type BaseThemeType = 'light' | 'dark'
@@ -83,11 +57,9 @@ export interface ISettings {
         rate?: number
     }
     restorePreviousPosition?: boolean
-    selectInputElementsText?: boolean
     readSelectedWordsFromInputElementsText?: boolean
     runAtStartup?: boolean
     allowUsingClipboardWhenSelectedTextNotAvailable?: boolean
-    pinned?: boolean
     autoCollect?: boolean
     hideTheIconInTheDock?: boolean
     languageDetectionEngine?: LanguageDetectionEngine

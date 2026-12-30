@@ -1,103 +1,24 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { writeTextFile, rename, BaseDirectory } from '@tauri-apps/plugin-fs'
+/** """Read and write Tauri settings and send HTTP requests with the configured proxy.""" */
 import { Proxy, ProxyConfig, fetch } from '@tauri-apps/plugin-http'
 import * as utils from '../utils'
-import { IBrowser, ISettings } from '../types'
+import { ISettings, ISettingsStorage } from '../types'
 import { commands } from '@/tauri/bindings'
 
-async function getSettings(): Promise<Record<string, any>> {
-    const settings = await commands.getConfigContent()
-    return JSON.parse(settings)
+export const tauriStorage: ISettingsStorage = {
+    /** Read the requested keys from the native store. */
+    async get(keys) {
+        const result = await commands.getConfigContent()
+        if (result.status === 'error') throw new Error(result.error)
+        const settings = JSON.parse(result.data)
+        return Object.fromEntries(keys.map((key) => [key, settings[key]]))
+    },
+
+    /** Let Rust serialize partial updates from all windows. */
+    async set(items) {
+        const result = await commands.saveConfig(JSON.stringify(items))
+        if (result.status === 'error') throw new Error(result.error)
+    },
 }
-
-class BrowserStorageSync {
-    async get(keys: string[]): Promise<Record<string, any>> {
-        const settings = await getSettings()
-        return keys.reduce((acc, key) => {
-            return {
-                ...acc,
-                [key]: settings[key],
-            }
-        }, {})
-    }
-
-    async set(items: Record<string, any>): Promise<void> {
-        const newItems = Object.entries(items).reduce((acc, [key, value]) => {
-            if (value === undefined) {
-                return acc
-            }
-            return { ...acc, [key]: value }
-        }, {})
-        const settings = await getSettings()
-        const newSettings = { ...settings, ...newItems }
-        // Write-then-rename so config.json is replaced atomically: overwriting
-        // it in place leaves a truncated, unparsable file if the app dies
-        // mid-write, and since the file survives uninstall/reinstall that used
-        // to brick the app at every subsequent launch.
-        await writeTextFile('config.json.tmp', JSON.stringify(newSettings), {
-            baseDir: BaseDirectory.AppConfig,
-        })
-        await rename('config.json.tmp', 'config.json', {
-            oldPathBaseDir: BaseDirectory.AppConfig,
-            newPathBaseDir: BaseDirectory.AppConfig,
-        })
-    }
-}
-
-class BrowserStorage {
-    sync: BrowserStorageSync
-
-    constructor() {
-        this.sync = new BrowserStorageSync()
-    }
-}
-
-class BrowserRuntimeOnMessage {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    addListener(_callback: (message: any, sender: any, sendResponse: any) => void): void {}
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    removeListener(_callback: (message: any, sender: any, sendResponse: any) => void): void {}
-}
-
-class BrowserRuntime {
-    onMessage: BrowserRuntimeOnMessage
-
-    constructor() {
-        this.onMessage = new BrowserRuntimeOnMessage()
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    sendMessage(_message: any): void {}
-
-    getURL(path: string): string {
-        return path
-    }
-}
-
-class BrowserI18n {
-    detectLanguage(_text: string): Promise<{ languages: { language: string; percentage: number }[] }> {
-        return new Promise((resolve) => {
-            resolve({
-                languages: [],
-            })
-        })
-    }
-}
-
-class Browser implements IBrowser {
-    storage: BrowserStorage
-    runtime: BrowserRuntime
-    i18n: BrowserI18n
-
-    constructor() {
-        this.storage = new BrowserStorage()
-        this.runtime = new BrowserRuntime()
-        this.i18n = new BrowserI18n()
-    }
-}
-
-export const tauriBrowser = new Browser()
 
 export const getFetchProxy = (proxy?: ISettings['proxy'], ignoreEnabled?: boolean): Proxy | undefined => {
     const proxyConfig = getFetchProxyConfig(proxy, ignoreEnabled)

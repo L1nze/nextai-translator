@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LangCode } from '../lang'
-import { defaultTTSProvider, doSpeak } from '../tts'
 import { TTSProvider } from '../tts/types'
 import SpeakerMotion from './SpeakerMotion'
 import { RxSpeakerLoud } from 'react-icons/rx'
@@ -21,7 +20,7 @@ interface ISpeakerIconProps extends IconBaseProps {
 
 export function SpeakerIcon({
     divRef,
-    provider = defaultTTSProvider,
+    provider = 'LocalTTS',
     text,
     lang,
     voice,
@@ -57,33 +56,47 @@ export function SpeakerIcon({
             setIsLoading(false)
             onPlaybackEnd?.()
         }
-        doSpeak({
-            provider,
-            lang,
-            text,
-            voice,
-            volume: volume,
-            rate: rate,
-            onFinish: () => {
+        import('../tts')
+            .then(({ doSpeak }) => {
+                if (signal.aborted) return
+                return doSpeak({
+                    provider,
+                    lang,
+                    text,
+                    voice,
+                    volume: volume,
+                    rate: rate,
+                    onFinish: () => {
+                        setIsSpeaking(false)
+                        onPlaybackEnd?.()
+                    },
+                    onStartSpeaking: () => {
+                        setIsLoading(false)
+                    },
+                    signal,
+                    onWordBoundary,
+                })
+            })
+            .catch((e) => {
+                console.error('TTS error:', e)
+                setIsLoading(false)
                 setIsSpeaking(false)
                 onPlaybackEnd?.()
-            },
-            onStartSpeaking: () => {
-                setIsLoading(false)
-            },
-            signal,
-            onWordBoundary,
-        }).catch((e) => {
-            console.error('TTS error:', e)
-            setIsLoading(false)
-            setIsSpeaking(false)
-            onPlaybackEnd?.()
-        })
+            })
     }, [lang, onPlaybackEnd, onWordBoundary, provider, rate, text, voice, volume])
 
     return (
         <div
             ref={divRef}
+            role='button'
+            tabIndex={0}
+            aria-label={isSpeaking ? 'Stop' : 'Speak'}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    e.currentTarget.click()
+                }
+            }}
             style={{
                 alignItems: 'center',
                 display: 'inline-flex',

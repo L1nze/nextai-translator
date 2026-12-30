@@ -5,7 +5,7 @@
 //
 // What it does:
 //   1. Bumps the version in package.json and src-tauri/tauri.conf.json
-//   2. Runs `pnpm build` with TAURI_SIGNING_PRIVATE_KEY so the NSIS
+//   2. Builds the renderer and NSIS bundle with TAURI_SIGNING_PRIVATE_KEY so the NSIS
 //      installer and its .sig updater artifact are produced
 //   3. Stages everything under release/v<version>/ and generates the
 //      latest.json consumed by the in-app updater
@@ -41,7 +41,7 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
 }
 const notes = process.argv.slice(3).join(' ') || `NextAI Translator v${version}`
 
-if (!fs.existsSync(KEY_PATH)) {
+if (!process.env.TAURI_SIGNING_PRIVATE_KEY && !fs.existsSync(KEY_PATH)) {
     fail(`signing key not found at ${KEY_PATH} — generate one with:\n  npx tauri signer generate -w src-tauri/keys/updater.key --ci`)
 }
 
@@ -67,18 +67,13 @@ console.log(`✔ version bumped to ${version}`)
 
 // ---------- signed build ----------
 console.log('▶ building signed NSIS bundle (renderer + Rust + bundler)...')
-run('pnpm', ['build'], {
+run('pnpm', ['run', 'build-renderer'], { cwd: ROOT })
+run('pnpm', ['exec', 'tauri', 'build', '--config', 'src-tauri/signing.json', '--bundles', 'nsis'], {
     cwd: ROOT,
     env: {
         ...process.env,
-        // Path (native separators) + empty password so the bundler never
-        // falls back to an interactive prompt and hangs the build.
-        TAURI_SIGNING_PRIVATE_KEY: KEY_PATH,
-        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '',
-        // tauri.conf.json ships with createUpdaterArtifacts:false so daily
-        // unsigned `pnpm build` runs do not fail at the signing step; the
-        // release build needs the .sig updater artifact, so turn it back on.
-        TAURI_CONFIG: JSON.stringify({ bundle: { createUpdaterArtifacts: true } }),
+        TAURI_SIGNING_PRIVATE_KEY: process.env.TAURI_SIGNING_PRIVATE_KEY || KEY_PATH,
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '',
     },
 })
 
@@ -87,7 +82,8 @@ const bundleDir = path.join(ROOT, 'src-tauri', 'target', 'release', 'bundle', 'n
 const installerSrc = path.join(bundleDir, `NextAI Translator_${version}_x64-setup.exe`)
 const sigSrc = installerSrc + '.sig'
 if (!fs.existsSync(installerSrc)) fail(`installer not found: ${installerSrc}`)
-if (!fs.existsSync(sigSrc)) fail(`signature not found: ${sigSrc} (was TAURI_SIGNING_PRIVATE_KEY set?)`)
+if (!fs.existsSync(sigSrc)) fail(`signature not found: ${sigSrc}`)
+if (fs.statSync(sigSrc).mtimeMs < fs.statSync(installerSrc).mtimeMs) fail('signature predates installer')
 
 const stageDir = path.join(ROOT, 'release', `v${version}`)
 fs.mkdirSync(stageDir, { recursive: true })

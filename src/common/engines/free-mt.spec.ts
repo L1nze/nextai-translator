@@ -221,6 +221,22 @@ describe('runFreeTranslation orchestration', () => {
         expect(events[0]).toContain('Chinese <-> English')
     })
 
+    it('drops a response if the request was cancelled while waiting for the provider', async () => {
+        const controller = new AbortController()
+        const { req, events, messages } = makeReq({ signal: controller.signal })
+        await runFreeTranslation(req, {
+            label: 'Test',
+            chunk: 100,
+            max: 100,
+            makeChunkTranslator: async () => async () => {
+                controller.abort()
+                return 'stale'
+            },
+        })
+        expect(messages).toEqual([])
+        expect(events).toEqual(['finished:cancelled'])
+    })
+
     it('stops quietly once the request is aborted', async () => {
         const controller = new AbortController()
         controller.abort()
@@ -231,7 +247,7 @@ describe('runFreeTranslation orchestration', () => {
             max: 100,
             makeChunkTranslator: async () => async () => 'x',
         })
-        expect(events).toEqual(['finished:stop'])
+        expect(events).toEqual(['finished:cancelled'])
     })
 })
 

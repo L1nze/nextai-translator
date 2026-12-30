@@ -1,15 +1,17 @@
-import { createElement } from 'react'
-import type { IconType } from 'react-icons'
-import * as mdIcons from 'react-icons/md'
+/** """按需引用当前图标所在的 SVG 分组，兼容已有图标名称。""" */
+import { names, pageSize, urls } from 'virtual:material-icons'
 
-export const mdIconMap = mdIcons as Record<string, IconType>
+export { names }
+const index = new Map(names.map((name, i) => [name, i]))
 
-// Kept in its own module (loaded on demand via ActionIcon) so the full
-// Material icon set stays out of the translator window's initial bundle.
-export function MdIconRegistry({ name, size }: { name: string; size?: number }) {
-    const icon = (mdIcons as Record<string, IconType>)[name]
-    if (!icon) {
-        return null
-    }
-    return createElement(icon, { size })
+/** Render a single symbol with the surrounding color. */
+export function MdIconRegistry({ name, size = 16 }: { name: string; size?: number }) {
+    const i = index.get(name)
+    if (i === undefined) return null
+    const url = urls[Math.floor(i / pageSize)]
+    return (
+        <svg width={size} height={size} fill='currentColor' aria-hidden='true'>
+            <use href={url + '#' + name} />
+        </svg>
+    )
 }

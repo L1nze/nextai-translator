@@ -4,9 +4,10 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }))
 
 vi.mock('@/tauri/bindings', () => ({
     commands: {
-        getConfigContent: vi
-            .fn()
-            .mockResolvedValue('{"proxy":{"enabled":false},"alwaysShowIcons":false,"showSelectionIcon":false}'),
+        getConfigContent: vi.fn().mockResolvedValue({
+            status: 'ok',
+            data: '{"proxy":{"enabled":false},"alwaysShowIcons":false,"showSelectionIcon":false}',
+        }),
     },
 }))
 
@@ -48,8 +49,8 @@ describe('tauriFetch response body protocol', () => {
     })
 
     it('reads each native chunk until the end marker', async () => {
-        const { tauriFetch } = await import('./tauri')
-        const response = await tauriFetch('https://translate.volcengine.com/crx/translate/v1/', {
+        const { getUniversalFetch } = await import('../universal-fetch')
+        const response = await getUniversalFetch()('https://translate.volcengine.com/crx/translate/v1/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: 'translator' }),

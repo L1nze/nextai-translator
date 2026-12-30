@@ -163,11 +163,11 @@ fn restore_clipboard(saved: SavedClipboard) {
 /// capture must never fire while one of them is in the foreground.
 #[cfg(target_os = "windows")]
 const CONSOLE_WINDOW_CLASSES: [&str; 5] = [
-    "ConsoleWindowClass",            // conhost: cmd, powershell, any console application
+    "ConsoleWindowClass", // conhost: cmd, powershell, any console application
     "CASCADIA_HOSTING_WINDOW_CLASS", // Windows Terminal
-    "mintty",                        // Git Bash / MSYS2
-    "PuTTY",                         // PuTTY
-    "VirtualConsoleClass",           // ConEmu
+    "mintty",             // Git Bash / MSYS2
+    "PuTTY",              // PuTTY
+    "VirtualConsoleClass", // ConEmu
 ];
 
 /// True while the foreground window belongs to a console/terminal host.
@@ -263,8 +263,7 @@ pub(crate) fn read_selected_text() -> String {
 // would race the clipboard and fight over focus. Drop invocations that
 // arrive while one is in flight or within 700ms of one starting.
 static SUMMON_IN_FLIGHT: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
-static LAST_SUMMON: parking_lot::Mutex<Option<std::time::Instant>> =
-    parking_lot::Mutex::new(None);
+static LAST_SUMMON: parking_lot::Mutex<Option<std::time::Instant>> = parking_lot::Mutex::new(None);
 
 #[tauri::command]
 #[specta::specta]
@@ -348,7 +347,8 @@ fn compute_translator_position_near_cursor(window: &tauri::WebviewWindow) -> Phy
     let mut mouse_physical_position = PhysicalPosition::new(mouse_logical_x, mouse_logical_y);
     if cfg!(target_os = "macos") {
         mouse_physical_position =
-            LogicalPosition::new(mouse_logical_x as f64, mouse_logical_y as f64).to_physical(scale_factor);
+            LogicalPosition::new(mouse_logical_x as f64, mouse_logical_y as f64)
+                .to_physical(scale_factor);
     }
 
     let mut target = mouse_physical_position;
@@ -365,15 +365,13 @@ fn compute_translator_position_near_cursor(window: &tauri::WebviewWindow) -> Phy
         if target.x + (window_physical_size.width as i32)
             > monitor_physical_position.x + (monitor_physical_size.width as i32)
         {
-            target.x = monitor_physical_position.x
-                + (monitor_physical_size.width as i32)
+            target.x = monitor_physical_position.x + (monitor_physical_size.width as i32)
                 - (window_physical_size.width as i32);
         }
         if target.y + (window_physical_size.height as i32)
             > monitor_physical_position.y + (monitor_physical_size.height as i32)
         {
-            target.y = monitor_physical_position.y
-                + (monitor_physical_size.height as i32)
+            target.y = monitor_physical_position.y + (monitor_physical_size.height as i32)
                 - (window_physical_size.height as i32);
         }
     }
@@ -405,22 +403,15 @@ fn show_selection_window(window: &tauri::WebviewWindow, position: Option<Physica
     }
 }
 
+/// Hide the main window without destroying its renderer.
 pub fn do_hide_translator_window() {
-    if let Some(handle) = APP_HANDLE.get() {
-        match handle.get_webview_window(TRANSLATOR_WIN_NAME) {
-            Some(window) => {
-                #[cfg(not(target_os = "macos"))]
-                {
-                    let _ = window.hide();
-                }
-                #[cfg(target_os = "macos")]
-                {
-                    let _ = tauri::AppHandle::hide(&handle);
-                    let _ = window.hide();
-                }
-            }
-            None => {}
-        }
+    let Some(handle) = APP_HANDLE.get() else {
+        return;
+    };
+    if let Some(window) = handle.get_webview_window(TRANSLATOR_WIN_NAME) {
+        #[cfg(target_os = "macos")]
+        let _ = tauri::AppHandle::hide(handle);
+        let _ = window.hide();
     }
 }
 
@@ -481,7 +472,7 @@ pub fn show_thumb(x: i32, y: i32) {
 
 pub fn get_thumb_window(x: i32, y: i32) -> tauri::WebviewWindow {
     let handle = APP_HANDLE.get().unwrap();
-    let position_offset = 7.0 as f64;
+    let position_offset = 7.0_f64;
     let window = match handle.get_webview_window(THUMB_WIN_NAME) {
         Some(window) => {
             debug_println!("Thumb window already exists");
@@ -1280,7 +1271,8 @@ pub fn show_inline_lookup_window(
             let scale_factor = window.scale_factor().unwrap_or(1.0);
             let window_physical_size = window.outer_size().unwrap_or_default();
 
-            let mut mouse_physical_position = PhysicalPosition::new(mouse_logical_x, mouse_logical_y);
+            let mut mouse_physical_position =
+                PhysicalPosition::new(mouse_logical_x, mouse_logical_y);
             if cfg!(target_os = "macos") {
                 mouse_physical_position =
                     LogicalPosition::new(mouse_logical_x as f64, mouse_logical_y as f64)
@@ -1392,8 +1384,7 @@ pub fn get_screenshot_window() -> Option<tauri::WebviewWindow> {
             .visible(false)
             .focused(true);
 
-            let window = build_window(builder);
-            window
+            build_window(builder)
         }
     };
 
@@ -1557,12 +1548,16 @@ pub fn show_quick_translator_window() -> tauri::WebviewWindow {
 #[specta::specta]
 pub async fn show_quick_translator_window_command() {
     remember_active_window();
+    #[cfg(target_os = "windows")]
+    crate::windows_context::capture().await;
     show_quick_translator_window();
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn hide_quick_translator_window() {
+    #[cfg(target_os = "windows")]
+    crate::windows_context::clear();
     if let Some(handle) = APP_HANDLE.get() {
         if let Some(window) = handle.get_webview_window(QUICK_TRANSLATOR_WIN_NAME) {
             let _ = window.set_always_on_top(false);
@@ -1785,7 +1780,7 @@ pub async fn show_writing_indicator(target_language: String) {
                 debug_println!("[indicator] emitted writing-indicator-start");
             }
             Err(e) => {
-                debug_println!("[indicator] FAILED to emit start: {:?}", e);
+                eprintln!("[indicator] FAILED to emit start: {:?}", e);
             }
         }
     }
@@ -1813,7 +1808,7 @@ pub async fn hide_writing_indicator() {
                     debug_println!("[indicator] window hidden");
                 }
                 Err(e) => {
-                    debug_println!("[indicator] window.hide() failed: {:?}", e);
+                    eprintln!("[indicator] window.hide() failed: {:?}", e);
                 }
             }
             set_webview_visibility(&window, false);

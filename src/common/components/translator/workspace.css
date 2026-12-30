@@ -1,0 +1,260 @@
+@import './panels.css';
+/* """主翻译窗口在小窗上下排版，宽窗左右对照。""" */
+.nt-workspace:not([hidden]) {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: 100vh;
+    min-height: 460px;
+    box-sizing: border-box;
+}
+.nt-head,
+.nt-brand,
+.nt-tabs,
+.nt-tabs button,
+.nt-language > button,
+.nt-editor-foot,
+.nt-result header,
+.nt-result h2,
+.nt-foot {
+    display: flex;
+    align-items: center;
+}
+.nt-head {
+    padding: 0 var(--nt-pad);
+    gap: 10px;
+    min-height: 62px;
+    background: var(--nt-panel);
+    border-bottom: 1px solid var(--nt-line);
+}
+.nt-brand {
+    gap: 8px;
+    flex-shrink: 0;
+    margin-right: auto;
+}
+.nt-brand b {
+    font-size: 19px;
+    font-weight: 680;
+    letter-spacing: -0.8px;
+}
+.nt-brand > * {
+    pointer-events: none;
+}
+.nt-tabs {
+    min-width: 0;
+    gap: 3px;
+}
+.nt-tabs button {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--nt-muted);
+    min-width: 0;
+    border-radius: 9px;
+    height: 34px;
+    padding: 0 clamp(8px, 1.7vw, 14px);
+    justify-content: center;
+    gap: 6px;
+}
+.nt-tabs span,
+.nt-language span,
+.nt-provider span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.nt-tabs button:hover {
+    background: var(--nt-bg);
+}
+.nt-tabs button[aria-pressed='true'] {
+    background: var(--nt-soft);
+    color: var(--nt-accent);
+    font-weight: 650;
+}
+.nt-tabs svg {
+    stroke-width: 1.9;
+}
+.nt-tabs button[aria-pressed='true'] svg {
+    stroke-width: 2.1;
+}
+.nt-more {
+    top: 40px;
+    right: 0;
+    min-width: 178px;
+    max-width: 260px;
+    max-height: 58vh;
+    overflow: auto;
+}
+.nt-pair {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1fr auto 1fr;
+    padding: 13px var(--nt-pad);
+}
+.nt-language {
+    min-width: 0;
+}
+.nt-language > button {
+    height: 36px;
+    margin: 0 auto;
+    padding: 0 14px;
+    max-width: 100%;
+    gap: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 10px;
+}
+.nt-language > button:hover:not(:disabled),
+.nt-language > button[aria-expanded='true'] {
+    background: var(--nt-panel);
+    color: var(--nt-accent);
+}
+.nt-language > button svg:last-child {
+    color: var(--nt-muted);
+}
+.nt-language > button svg:first-child {
+    color: var(--nt-accent);
+}
+.nt-swap {
+    width: 34px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--nt-line);
+    background: var(--nt-panel);
+    color: var(--nt-accent);
+    box-shadow: var(--nt-shadow);
+}
+.nt-swap:hover:not(:disabled) {
+    border-color: var(--nt-stroke);
+}
+.nt-swap svg {
+    transition: transform 0.22s;
+}
+.nt-swap:active svg {
+    transform: rotate(180deg);
+}
+.nt-language-menu {
+    top: 42px;
+    width: min(290px, 100%);
+    left: 50%;
+    transform: translateX(-50%);
+    animation: none;
+}
+.nt-language-menu > div {
+    max-height: min(42vh, 320px);
+    overflow: auto;
+}
+.nt-language-menu label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border-bottom: 1px solid var(--nt-line);
+    margin-bottom: 5px;
+    padding: 8px;
+    color: var(--nt-muted);
+}
+.nt-language-menu input {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    outline: none;
+    width: 100%;
+}
+.nt-language-menu p {
+    text-align: center;
+    color: var(--nt-muted);
+}
+.nt-panels {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 0.91fr) minmax(0, 1fr);
+    gap: 14px;
+    padding: 0 var(--nt-pad);
+}
+.nt-foot {
+    justify-content: space-between;
+    padding: 11px calc(var(--nt-pad) - 4px);
+    gap: 8px;
+}
+.nt-provider {
+    max-width: 28vw;
+    gap: 7px;
+}
+.nt-provider svg:first-child {
+    color: var(--nt-accent);
+}
+.nt-providers {
+    left: 0;
+    bottom: 40px;
+    width: 196px;
+}
+.nt-original-label {
+    display: none;
+}
+@media (min-width: 900px) {
+    .nt-original-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--nt-muted);
+        height: 32px;
+        padding: 10px 18px 5px;
+    }
+    .nt-writing {
+        margin-top: 5px;
+    }
+    .nt-panels {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: 1fr;
+        gap: 20px;
+    }
+    .nt-head {
+        min-height: 70px;
+    }
+    .nt-pair {
+        padding-block: 18px;
+    }
+}
+@media (max-width: 750px) {
+    .nt-tabs button {
+        padding: 0 9px;
+    }
+    .nt-head {
+        gap: 5px;
+    }
+    .nt-surface:not(:lang(zh)) .nt-tabs button:not([aria-pressed='true']) svg {
+        display: none;
+    }
+    .nt-tabs span {
+        max-width: 82px;
+    }
+}
+@media (max-width: 550px) {
+    .nt-foot .nt-tool span,
+    .nt-count {
+        display: none;
+    }
+    .nt-surface:not(:lang(zh)) .nt-brand b {
+        display: none;
+    }
+    .nt-head .nt-tabs button {
+        padding: 0 6px;
+    }
+}
+@media (max-height: 580px) {
+    .nt-head {
+        min-height: 49px;
+    }
+    .nt-pair {
+        padding-block: 6px;
+    }
+    .nt-panels {
+        gap: 10px;
+    }
+    .nt-foot {
+        padding-block: 6px;
+    }
+    .nt-empty {
+        padding-bottom: 12px;
+    }
+}

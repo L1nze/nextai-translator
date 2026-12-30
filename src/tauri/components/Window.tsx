@@ -10,7 +10,7 @@ import { PREFIX } from '../../common/constants'
 import { ErrorBoundary } from 'react-error-boundary'
 import { ErrorFallback } from '../../common/components/ErrorFallback'
 import '../../common/i18n.js'
-import { useTranslation } from 'react-i18next'
+import { useInterfaceLanguage } from '../../common/hooks/useInterfaceLanguage'
 import { useSettings } from '../../common/hooks/useSettings'
 import { IThemedStyleProps } from '../../common/types'
 import { createUseStyles } from 'react-jss'
@@ -143,7 +143,7 @@ export function InnerWindow(props: IWindowProps) {
     const styles = useStyles({ theme, themeType, windowsTitlebarDisableDarkMode: props.windowsTitlebarDisableDarkMode })
 
     const { pinned, setPinned } = usePinned()
-    const { i18n } = useTranslation()
+    useInterfaceLanguage()
     const { settings } = useSettings()
 
     const [backgroundBlur, setBackgroundBlur] = useState(false)
@@ -221,14 +221,6 @@ export function InnerWindow(props: IWindowProps) {
             return setPinned(() => pinned)
         })
     }, [props.isTranslatorWindow, setPinned])
-
-    useEffect(() => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if (settings?.i18n !== (i18n as any).language) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ;(i18n as any).changeLanguage(settings?.i18n)
-        }
-    }, [i18n, settings])
 
     const handlePin = useCallback(
         (e: React.MouseEvent<HTMLDivElement>) => {

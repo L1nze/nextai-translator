@@ -2,6 +2,7 @@ import { RiTranslate2 } from 'react-icons/ri'
 import { FaBook, FaDatabase } from 'react-icons/fa'
 import { GiVolcano } from 'react-icons/gi'
 import { IconType } from 'react-icons'
+import type { ISettings } from '../types'
 import { IEngine } from './interfaces'
 import { Custom } from './custom'
 import { DeepSeek } from './deepseek'
@@ -20,6 +21,16 @@ export type Provider = 'GoogleTranslate' | 'Transmart' | 'Volcengine' | 'CNKI' |
 // at a provider removed from this build; must stay a working free service.
 export const FALLBACK_PROVIDER: Provider = 'Volcengine'
 
+export const providerNames: Record<Provider, string> = {
+    Volcengine: 'Volcengine',
+    GoogleTranslate: 'Google Translate',
+    Transmart: 'Transmart',
+    CNKI: 'CNKI',
+    MyMemory: 'MyMemory',
+    DeepSeek: 'DeepSeek',
+    Custom: 'Custom',
+}
+
 export const engineIcons: Record<Provider, IconType> = {
     GoogleTranslate: RiTranslate2,
     Transmart: TransmartIcon,
@@ -30,7 +41,7 @@ export const engineIcons: Record<Provider, IconType> = {
     Custom: CustomIcon,
 }
 
-export const providerToEngine: Record<Provider, { new (): IEngine }> = {
+export const providerToEngine: Record<Provider, { new (settings?: ISettings): IEngine }> = {
     GoogleTranslate: GoogleTranslate,
     Transmart: Transmart,
     Volcengine: Volcengine,
@@ -43,9 +54,11 @@ export const providerToEngine: Record<Provider, { new (): IEngine }> = {
 // Accepts a raw string on purpose: persisted action overrides and old config
 // files can carry provider ids that no longer exist, and crashing on them
 // would take down every translation.
-export function getEngine(provider: string): IEngine {
-    const cls = providerToEngine[provider as Provider] ?? providerToEngine[FALLBACK_PROVIDER]
-    return new cls()
+export function getEngine(provider: string, settings?: ISettings): IEngine {
+    const key = Object.prototype.hasOwnProperty.call(providerToEngine, provider)
+        ? (provider as Provider)
+        : FALLBACK_PROVIDER
+    return new providerToEngine[key](settings)
 }
 
 // Free machine-translation providers. They translate the raw `sourceText`

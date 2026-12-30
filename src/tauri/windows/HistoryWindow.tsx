@@ -4,7 +4,7 @@ import { TranslationHistory } from '../../common/components/TranslationHistory'
 import { WindowControls } from '../../common/components/WindowControls'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { actionService } from '../../common/services/action'
-import { HistoryItem } from '../../common/internal-services/db'
+import { HistoryItem } from '../../common/services/db'
 import { emit } from '@tauri-apps/api/event'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { useMemoWindow } from '../../common/hooks/useMemoWindow'
@@ -31,13 +31,7 @@ export function HistoryWindow() {
     return (
         <Window opaque>
             <WindowControls />
-            <TranslationHistory
-                variant='window'
-                isOpen
-                actions={actions ?? []}
-                onClose={handleClose}
-                onRestore={handleRestore}
-            />
+            <TranslationHistory actions={actions ?? []} onClose={handleClose} onRestore={handleRestore} />
         </Window>
     )
 }

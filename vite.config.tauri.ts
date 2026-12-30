@@ -4,10 +4,11 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 import svgr from 'vite-plugin-svgr'
 import { fileURLToPath, URL } from 'url'
 import path from 'node:path'
+import { materialIcons } from './scripts/materialIcons'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [tsconfigPaths(), react(), svgr()],
+    plugins: [tsconfigPaths(), react(), svgr(), materialIcons()],
     resolve: {
         alias: [{ find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],
     },

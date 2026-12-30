@@ -1,11 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createParser } from 'eventsource-parser'
-import { IBrowser, ISettings } from './types'
-import { getUniversalFetch } from './universal-fetch'
-import { v4 as uuidv4 } from 'uuid'
-import { listen, Event, emit } from '@tauri-apps/api/event'
-import { parse as bestEffortJSONParse } from 'best-effort-json-parser'
-import { commands } from '@/tauri/bindings'
+import { ISettings, ISettingsStorage } from './types'
 import { OPENAI_CHAT_COMPLETIONS_API_PATH } from './openai-api-path'
 
 // Kept for AbstractOpenAI: a Custom endpoint pointed at the official OpenAI
@@ -18,11 +12,10 @@ export const defaultProvider = 'Volcengine'
 export const defaultAutoTranslate = false
 export const defaultTargetLanguage = 'zh-Hans'
 export const defaultWritingTargetLanguage = 'en'
-export const defaultSelectInputElementsText = true
 export const defaultReadSelectedWordsFromInputElementsText = false
-export const defaulti18n = 'en'
+export const defaulti18n = /^zh(-CN|-Hans|-SG)?$/i.test(navigator.language) ? 'zh-Hans' : 'en'
 
-// In order to let the type system remind you that all keys have been passed to browser.storage.sync.get(keys)
+// Keep the storage key list in sync with ISettings.
 const settingKeys: Record<keyof ISettings, number> = {
     automaticCheckForUpdates: 1,
     provider: 1,
@@ -44,10 +37,8 @@ const settingKeys: Record<keyof ISettings, number> = {
     tts: 1,
     restorePreviousPosition: 1,
     runAtStartup: 1,
-    selectInputElementsText: 1,
     readSelectedWordsFromInputElementsText: 1,
     allowUsingClipboardWhenSelectedTextNotAvailable: 1,
-    pinned: 1,
     autoCollect: 1,
     hideTheIconInTheDock: 1,
     languageDetectionEngine: 1,
@@ -83,10 +74,8 @@ const KNOWN_PROVIDERS: ReadonlySet<string> = new Set([
 ])
 
 export async function getSettings(): Promise<ISettings> {
-    const browser = await getBrowser()
-    const items = await browser.storage.sync.get(Object.keys(settingKeys))
-
-    const settings = items as ISettings
+    const storage = await getSettingsStorage()
+    const settings = (await storage.get(Object.keys(settingKeys))) as ISettings
     if (!settings.provider || !KNOWN_PROVIDERS.has(settings.provider)) {
         settings.provider = defaultProvider
     }
@@ -108,16 +97,10 @@ export async function getSettings(): Promise<ISettings> {
     if (settings.alwaysShowIcons !== false || settings.showSelectionIcon !== false) {
         settings.alwaysShowIcons = false
         settings.showSelectionIcon = false
-        await browser.storage.sync.set({ alwaysShowIcons: false, showSelectionIcon: false })
-        if (isTauri()) {
-            await commands.clearConfigCache()
-        }
+        await storage.set({ alwaysShowIcons: false, showSelectionIcon: false })
     }
     if (!settings.i18n) {
         settings.i18n = defaulti18n
-    }
-    if (settings.selectInputElementsText === undefined || settings.selectInputElementsText === null) {
-        settings.selectInputElementsText = defaultSelectInputElementsText
     }
     if (
         settings.readSelectedWordsFromInputElementsText === undefined ||
@@ -190,21 +173,19 @@ export async function getSettings(): Promise<ISettings> {
 }
 
 export async function setSettings(settings: Partial<ISettings>) {
-    const browser = await getBrowser()
-    await browser.storage.sync.set(settings)
+    const storage = await getSettingsStorage()
+    await storage.set(settings)
 }
 
-export async function getBrowser(): Promise<IBrowser> {
+/** Select the platform's settings store. */
+async function getSettingsStorage(): Promise<ISettingsStorage> {
     if (isElectron()) {
-        return (await import('./polyfills/electron')).electronBrowser
-    }
-    if (isTauri()) {
-        return (await import('./polyfills/tauri')).tauriBrowser
+        return (await import('./polyfills/electron')).electronStorage
     }
     if (isUserscript()) {
-        return (await import('./polyfills/userscript')).userscriptBrowser
+        return (await import('./polyfills/userscript')).userscriptStorage
     }
-    return (await import('webextension-polyfill')).default
+    return (await import('./polyfills/tauri')).tauriStorage
 }
 
 export const isElectron = () => {
@@ -218,20 +199,6 @@ export const isTauri = () => {
     return window['__TAURI__' as any] !== undefined
 }
 
-export const isBrowserExtensionOptions = () => {
-    if (typeof window === 'undefined') {
-        return false
-    }
-    return window['__IS_OT_BROWSER_EXTENSION_OPTIONS__' as any] !== undefined
-}
-
-export const isBrowserExtensionContentScript = () => {
-    if (typeof window === 'undefined') {
-        return false
-    }
-    return window['__IS_OT_BROWSER_EXTENSION_CONTENT_SCRIPT__' as any] !== undefined
-}
-
 export const isDesktopApp = () => {
     return isElectron() || isTauri()
 }
@@ -240,16 +207,6 @@ export const isUserscript = () => {
     // eslint-disable-next-line camelcase
     return typeof GM_info !== 'undefined'
 }
-
-export const isDarkMode = async () => {
-    const settings = await getSettings()
-    if (settings.themeType === 'followTheSystem') {
-        return window.matchMedia('(prefers-color-scheme: dark)').matches
-    }
-    return settings.themeType === 'dark'
-}
-
-export const isFirefox = () => /firefox/i.test(navigator.userAgent)
 
 // js to csv
 export async function exportToCsv<T extends Record<string, string | number>>(filename: string, rows: T[]) {
@@ -297,192 +254,7 @@ export async function exportToCsv<T extends Record<string, string | number>>(fil
     }
 }
 
-interface FetchSSEOptions extends RequestInit {
-    onMessage(data: string): Promise<void>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError(error: any): void
-    onStatusCode?: (statusCode: number) => void
-    fetcher?: (input: string, options: RequestInit) => Promise<Response>
-    usePartialArrayJSONParser?: boolean
-    isJSONStream?: boolean
-}
-
-export async function fetchSSE(input: string, options: FetchSSEOptions) {
-    const {
-        onMessage,
-        onError,
-        onStatusCode,
-        usePartialArrayJSONParser = false,
-        isJSONStream = false,
-        fetcher = getUniversalFetch(),
-        ...fetchOptions
-    } = options
-
-    let prevArrayJSONPartial = ''
-    let prevArrayJSONPartialIndex = 0
-    const partialArrayJSONParser = async ({ value, done }: { value: string; done: boolean }) => {
-        if (done && !value) {
-            return
-        }
-
-        try {
-            const parsedResponse = bestEffortJSONParse(prevArrayJSONPartial + value)
-            prevArrayJSONPartial += value
-            parsedResponse.slice(prevArrayJSONPartialIndex).forEach((data: string) => {
-                onMessage(JSON.stringify(data))
-            })
-            prevArrayJSONPartialIndex = parsedResponse.length
-        } catch (e) {
-            console.error('streaming json parser error', e)
-            console.error('streaming json parser value', value)
-            return
-        }
-    }
-
-    let prevJSONPartial = ''
-    const partialJSONParser = async ({ value, done }: { value: string; done: boolean }) => {
-        if (done && !value) {
-            return
-        }
-
-        try {
-            const parsedResponse = JSON.parse(prevJSONPartial + value)
-            prevJSONPartial = ''
-            onMessage(JSON.stringify(parsedResponse))
-        } catch (e) {
-            prevJSONPartial += value
-            return
-        }
-    }
-
-    const sseParser = createParser(async (event) => {
-        if (event.type === 'event') {
-            await onMessage(event.data)
-        }
-    })
-
-    if (isTauri()) {
-        const id = uuidv4()
-        const unlistens: Array<() => void> = []
-        let cleanedUp = false
-        const unlisten = () => {
-            cleanedUp = true
-            unlistens.forEach((cb) => cb())
-            unlistens.length = 0
-        }
-        // listen() registrations resolve asynchronously and can land AFTER
-        // cleanup already ran (fast failures, aborts) - such listeners used
-        // to leak forever, and every leaked listener is iterated on every
-        // stream chunk of every later request, grinding the whole app down
-        // the longer the session runs.
-        const track = (cb: () => void) => {
-            if (cleanedUp) {
-                cb()
-                return
-            }
-            unlistens.push(cb)
-        }
-        return await new Promise<void>((resolve, reject) => {
-            let isAborted = false
-            options.signal?.addEventListener('abort', () => {
-                isAborted = true
-                unlisten?.()
-                reject()
-                emit('abort-fetch-stream', { id })
-            })
-            listen('fetch-stream-status-code', (event: Event<{ id: string; status: number }>) => {
-                if (isAborted) {
-                    return
-                }
-                if (event.payload.id === id) {
-                    onStatusCode?.(event.payload.status)
-                }
-            })
-                .then(track)
-                .catch((e) => reject(e))
-            listen(
-                'fetch-stream-chunk',
-                (event: Event<{ id: string; data: string; done: boolean; status: number }>) => {
-                    if (isAborted) {
-                        return
-                    }
-                    const payload = event.payload
-                    if (payload.id !== id) {
-                        return
-                    }
-                    if (payload.done) {
-                        return
-                    }
-                    if (payload.status !== 200) {
-                        try {
-                            const data = JSON.parse(payload.data)
-                            onError(data)
-                        } catch (e) {
-                            onError(payload.data)
-                        }
-                        return
-                    }
-                    if (isJSONStream) {
-                        partialJSONParser({ value: payload.data, done: payload.done })
-                        return
-                    }
-                    if (usePartialArrayJSONParser) {
-                        partialArrayJSONParser({ value: payload.data, done: payload.done })
-                    } else {
-                        sseParser.feed(payload.data)
-                    }
-                }
-            )
-                .then(track)
-                .catch((e) => {
-                    reject(e)
-                })
-
-            commands
-                .fetchStream(id, input, JSON.stringify(fetchOptions))
-                .catch((e) => {
-                    reject(e)
-                })
-                .finally(() => {
-                    // Aborted requests must clean up their listeners too.
-                    unlisten()
-                    if (!isAborted) {
-                        resolve()
-                    }
-                })
-        })
-    }
-
-    const resp = await fetcher(input, fetchOptions)
-    onStatusCode?.(resp.status)
-    if (resp.status !== 200) {
-        onError(await resp.json())
-        return
-    }
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const reader = resp.body!.getReader()
-    try {
-        // eslint-disable-next-line no-constant-condition
-        while (true) {
-            const { done, value } = await reader.read()
-            if (done) {
-                break
-            }
-            const str = new TextDecoder().decode(value)
-            if (isJSONStream) {
-                partialJSONParser({ value: str, done })
-            } else {
-                if (usePartialArrayJSONParser) {
-                    partialArrayJSONParser({ value: str, done })
-                } else {
-                    sseParser.feed(str)
-                }
-            }
-        }
-    } finally {
-        reader.releaseLock()
-    }
-}
+export { fetchSSE } from './stream'
 
 export function getAssetUrl(asset: string) {
     if (isUserscript()) {

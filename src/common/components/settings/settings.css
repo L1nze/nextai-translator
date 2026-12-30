@@ -1,0 +1,277 @@
+/* """工具页的标题、分组、输入控件与底部操作栏。""" */
+.nt-settings {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+}
+.nt-settings > header,
+.nt-history > header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px var(--nt-pad) 6px;
+    min-height: 38px;
+    background: var(--nt-panel);
+}
+.nt-settings h1,
+.nt-history h1 {
+    font-size: 19px;
+    letter-spacing: -0.4px;
+    pointer-events: none;
+    margin: 0;
+    font-weight: 650;
+}
+.nt-settings > nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px var(--nt-pad) 13px;
+    background: var(--nt-panel);
+    border-bottom: 1px solid var(--nt-line);
+}
+.nt-settings > nav button,
+.nt-test button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--nt-muted);
+    border-radius: 8px;
+}
+.nt-settings > nav button[aria-pressed='true'],
+.nt-settings > nav button:hover,
+.nt-test button,
+.nt-keys button:hover {
+    background: var(--nt-soft);
+    color: var(--nt-accent);
+}
+.nt-settings > nav svg {
+    width: 16px;
+    height: 16px;
+}
+.nt-settings form {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.nt-form-body {
+    overflow: auto;
+    padding: 17px var(--nt-pad);
+    flex: 1;
+}
+.nt-group {
+    padding: 15px 18px 8px;
+    background: var(--nt-panel);
+    border: 1px solid var(--nt-line);
+    border-radius: 14px;
+    box-shadow: var(--nt-shadow);
+    margin: 0 auto 14px;
+    max-width: 740px;
+}
+.nt-group:last-child {
+    margin-bottom: 0;
+}
+.nt-group h2 {
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+.nt-group h2 svg {
+    width: 17px;
+    height: 17px;
+    color: var(--nt-accent);
+}
+.nt-group p,
+.nt-group small,
+.nt-group a {
+    font-size: 12px;
+    color: var(--nt-muted);
+    overflow-wrap: anywhere;
+}
+.nt-group p {
+    margin: 10px 0;
+}
+.nt-group a {
+    color: var(--nt-accent);
+}
+.nt-setting,
+.nt-keys,
+.nt-font,
+.nt-model,
+.nt-test,
+.nt-settings footer,
+.nt-history footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.nt-setting {
+    min-height: 51px;
+    color: var(--nt-muted);
+    font-size: 13px;
+}
+.nt-setting + .nt-setting {
+    border-top: 1px solid var(--nt-edge);
+}
+.nt-setting select,
+.nt-field input:not([data-baseweb]),
+.nt-filter select,
+.nt-search {
+    color: var(--nt-ink);
+    font-size: 13px;
+    padding: 8px 11px;
+    background: var(--nt-bg);
+    border: 1px solid var(--nt-line);
+    border-radius: 9px;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+.nt-select {
+    width: 42%;
+    position: relative;
+    flex-shrink: 0;
+}
+.nt-select svg {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 10px;
+    pointer-events: none;
+}
+.nt-setting select {
+    width: 100%;
+    padding-right: 29px;
+    appearance: none;
+    cursor: pointer;
+}
+.nt-setting select:focus,
+.nt-field input:focus,
+.nt-search:focus-within,
+.nt-filter select:focus {
+    outline: 2px solid var(--nt-stroke);
+    outline-offset: 1px;
+}
+.nt-setting input[role='switch'] {
+    cursor: pointer;
+    appearance: none;
+    width: 36px;
+    height: 21px;
+    border-radius: 16px;
+    background: var(--nt-faint);
+    margin: 0;
+    padding: 3px;
+    transition: background 0.2s;
+}
+.nt-setting input[role='switch']::after {
+    content: '';
+    display: block;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.16s;
+}
+.nt-setting input[role='switch']:checked {
+    background: #625ae8;
+}
+.nt-setting input[role='switch']:checked::after {
+    transform: translateX(15px);
+}
+.nt-field {
+    display: grid;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--nt-muted);
+    margin: 10px 0 14px;
+}
+.nt-field input {
+    user-select: text;
+}
+.nt-model > div:first-child {
+    flex: 1;
+    min-width: 0;
+}
+.nt-test {
+    justify-content: flex-start;
+    margin-block: 10px;
+}
+.nt-test button {
+    flex-shrink: 0;
+}
+.nt-group [role='alert'] {
+    color: var(--nt-danger);
+}
+.nt-font {
+    width: 42%;
+}
+.nt-font output {
+    flex-shrink: 0;
+    font-size: 12px;
+}
+.nt-font input {
+    min-width: 70px;
+    flex: 1;
+    accent-color: var(--nt-accent);
+}
+.nt-settings footer,
+.nt-history footer {
+    background: var(--nt-panel);
+    border-top: 1px solid var(--nt-line);
+    padding: 11px var(--nt-pad);
+    font-size: 13px;
+    color: var(--nt-muted);
+}
+.nt-settings footer .nt-submit {
+    margin-left: auto;
+}
+.nt-keys {
+    width: 48%;
+    font-size: 12px;
+    padding: 6px 0;
+}
+.nt-keys > button:first-child {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    min-height: 35px;
+    align-items: center;
+    flex: 1;
+    flex-wrap: wrap;
+    background: var(--nt-bg);
+    border: 1px dashed var(--nt-line);
+    color: var(--nt-muted);
+    border-radius: 8px;
+    padding: 4px;
+}
+.nt-keys button[aria-pressed='true'] {
+    color: var(--nt-accent);
+    border-color: var(--nt-stroke);
+    background: var(--nt-soft);
+}
+.nt-keys kbd {
+    background: var(--nt-panel);
+    border: 1px solid var(--nt-line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 7px;
+    color: var(--nt-ink);
+}
+@media (max-width: 500px) {
+    .nt-settings > nav button {
+        padding-inline: 9px;
+    }
+    .nt-select {
+        width: 48%;
+    }
+    .nt-group {
+        padding-inline: 14px;
+    }
+}

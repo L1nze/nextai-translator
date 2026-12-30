@@ -1,157 +1,101 @@
-import { IconType } from 'react-icons'
-import { createUseStyles } from 'react-jss'
-import { Button } from 'baseui-sd/button'
-import { useEffect, useState, useMemo } from 'react'
-import { VariableSizeGrid as Grid } from 'react-window'
-import { Input } from 'baseui-sd/input'
+/** """自定义图标按需加载，搜索时只渲染可见行。""" */
+import { useEffect, useState } from 'react'
+import { FixedSizeGrid } from 'react-window'
+import { LuSearch } from 'react-icons/lu'
 import { useTranslation } from 'react-i18next'
 import { ActionIcon } from './ActionIcon'
+import { useTheme } from '../hooks/useTheme'
 
-const useStyles = createUseStyles({
-    root: {},
-    icons: {
-        padding: '20px 5px',
-    },
-    iconSearchBar: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: '10px',
-        marginBottom: '10px',
-    },
-    iconItem: {
-        display: 'inline-flex',
-    },
-})
-
-export interface IIconPickerProps {
+interface Props {
     value?: string
-    onChange?: (value: string) => void
+    onChange?: (name: string) => void
 }
 
-export function IconPicker({ value, onChange }: IIconPickerProps) {
+/** Render a bounded grid with a complete final row. */
+function Symbols({ value, onChange }: Props) {
     const { t } = useTranslation()
-    const [showIcons, setShowIcons] = useState(false)
-    const [currentValue, setCurrentValue] = useState(value ?? 'MdMusicVideo')
-
+    const [query, search] = useState('')
+    const [names, setNames] = useState<string[]>([])
     useEffect(() => {
-        if (value) {
-            setCurrentValue(value)
-        }
-    }, [value])
-
-    useEffect(() => {
-        onChange?.(currentValue)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentValue])
-
-    const [searchInputText, setSearchInputText] = useState('')
-
-    const [searchText, setSearchText] = useState('')
-
-    // The full Material icon set is a ~2MB chunk; only fetch it when the
-    // picker grid is actually expanded.
-    const [iconMap, setIconMap] = useState<Record<string, IconType>>()
-    useEffect(() => {
-        if (!showIcons || iconMap) {
-            return
-        }
-        import('./md-icon-registry').then((m) => setIconMap(m.mdIconMap))
-    }, [showIcons, iconMap])
-
-    const iconNames = useMemo(() => {
-        const names = Object.keys(iconMap ?? {})
-        if (searchText) {
-            return names.filter((name) => name.toLowerCase().includes(searchText.toLowerCase()))
-        }
-        return names
-    }, [searchText, iconMap])
-
-    const styles = useStyles()
-
+        void import('./md-icon-registry').then((m) => setNames(m.names))
+    }, [])
+    const term = query.trim().toLowerCase()
+    const icons = term ? names.filter((name) => name.toLowerCase().includes(term)) : names
+    const columns = 9
+    const rows = Math.ceil(icons.length / columns)
     return (
-        <div className={styles.root}>
-            <Button
-                size='mini'
-                kind='primary'
-                onClick={(e) => {
-                    e.stopPropagation()
-                    e.preventDefault()
-                    setShowIcons((v) => !v)
-                }}
-            >
-                <ActionIcon name={currentValue} size={16} />
-            </Button>
-            {showIcons && (
-                <div className={styles.icons}>
-                    <div className={styles.iconSearchBar}>
-                        <Input
-                            overrides={{
-                                Root: {
-                                    style: {
-                                        width: '200px',
-                                    },
-                                },
-                            }}
-                            value={searchInputText}
-                            onChange={(e) => {
-                                setSearchInputText(e.currentTarget.value)
-                            }}
-                            onKeyPress={(e) => {
-                                e.stopPropagation()
-                                if (e.key === 'Enter') {
-                                    setSearchText(searchInputText)
-                                    e.preventDefault()
-                                }
-                            }}
-                            placeholder='Search Icon'
-                            size='mini'
-                        />
-                        <Button
-                            size='mini'
-                            kind='secondary'
-                            onClick={(e) => {
-                                e.stopPropagation()
-                                e.preventDefault()
-                                setSearchText(searchInputText)
-                            }}
-                        >
-                            {t('Search')}
-                        </Button>
-                    </div>
-                    <Grid
-                        height={250}
-                        width={400}
-                        rowHeight={() => 40}
-                        columnWidth={() => 40}
-                        rowCount={Math.round(iconNames.length / 10)}
-                        columnCount={10}
-                    >
-                        {({ columnIndex, rowIndex, style }) => {
-                            const key = iconNames[rowIndex * 10 + columnIndex]
-                            if (!key) {
-                                return null
-                            }
-                            const Icon = (iconMap ?? {})[key] as IconType
-                            return (
-                                <div key={key} style={style}>
-                                    <Button
-                                        kind={currentValue === key ? 'primary' : 'secondary'}
-                                        size='mini'
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            e.preventDefault()
-                                            setCurrentValue(key)
-                                            setShowIcons(false)
-                                        }}
-                                    >
-                                        <Icon size={16} />
-                                    </Button>
-                                </div>
-                            )
-                        }}
-                    </Grid>
-                </div>
+        <div className='nt-symbols'>
+            <label>
+                <LuSearch />
+                <input
+                    autoFocus
+                    value={query}
+                    placeholder={t('Search Icon')}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault()
+                            if (icons[0]) onChange?.(icons[0])
+                        }
+                    }}
+                    onChange={(e) => search(e.target.value)}
+                />
+            </label>
+            {rows ? (
+                <FixedSizeGrid
+                    key={term}
+                    width={340}
+                    height={Math.min(216, rows * 36)}
+                    columnWidth={36}
+                    rowHeight={36}
+                    rowCount={rows}
+                    columnCount={columns}
+                >
+                    {({ columnIndex, rowIndex, style }) => {
+                        const icon = icons[rowIndex * columns + columnIndex]
+                        if (!icon) return null
+                        return (
+                            <div style={style}>
+                                <button
+                                    type='button'
+                                    aria-label={icon}
+                                    title={icon}
+                                    aria-pressed={value === icon}
+                                    onClick={() => onChange?.(icon)}
+                                >
+                                    <ActionIcon name={icon} size={18} />
+                                </button>
+                            </div>
+                        )
+                    }}
+                </FixedSizeGrid>
+            ) : (
+                <p>{names.length ? t('No matches') : '…'}</p>
+            )}
+        </div>
+    )
+}
+
+/** Keep the selected icon visible while the grid is closed. */
+export function IconPicker({ value, onChange }: Props) {
+    const { t } = useTranslation()
+    const { themeType } = useTheme()
+    const [open, setOpen] = useState(false)
+    useEffect(() => {
+        if (!value) onChange?.('MdMusicVideo')
+    }, [value, onChange])
+    return (
+        <div className='nt-icon-picker' data-theme={themeType}>
+            <button type='button' aria-label={t('Icon')} aria-expanded={open} onClick={() => setOpen(!open)}>
+                <ActionIcon name={value} size={19} />
+            </button>
+            {open && (
+                <Symbols
+                    value={value}
+                    onChange={(name) => {
+                        onChange?.(name)
+                        setOpen(false)
+                    }}
+                />
             )}
         </div>
     )

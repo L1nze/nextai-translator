@@ -30,6 +30,7 @@ pub fn remember_active_window() {
     }
 }
 
+#[cfg(debug_assertions)]
 fn describe_window(window: &ActiveWindow) -> String {
     format!(
         "title='{}', app='{}', pid={}, id={}",
@@ -137,7 +138,7 @@ fn focus_window(window: &ActiveWindow) -> Result<(), String> {
 
     unsafe {
         if IsIconic(hwnd).as_bool() {
-            ShowWindow(hwnd, SW_RESTORE);
+            let _ = ShowWindow(hwnd, SW_RESTORE);
         }
         let fg_window: HWND = GetForegroundWindow();
         let target_thread_id = GetWindowThreadProcessId(hwnd, None);
@@ -148,15 +149,18 @@ fn focus_window(window: &ActiveWindow) -> Result<(), String> {
             return Err("failed to get target thread id".to_string());
         }
 
-        // Attach our thread to the foreground thread to bypass focus restrictions.
-        AttachThreadInput(foreground_thread_id, current_thread_id, true);
-        AttachThreadInput(target_thread_id, current_thread_id, true);
-
-        BringWindowToTop(hwnd);
+        let mut threads = vec![foreground_thread_id, target_thread_id];
+        threads.dedup();
+        let attached: Vec<_> = threads
+            .into_iter()
+            .filter(|id| *id != 0 && *id != current_thread_id)
+            .filter(|id| AttachThreadInput(*id, current_thread_id, true).as_bool())
+            .collect();
+        let _ = BringWindowToTop(hwnd);
         let success = SetForegroundWindow(hwnd);
-
-        AttachThreadInput(foreground_thread_id, current_thread_id, false);
-        AttachThreadInput(target_thread_id, current_thread_id, false);
+        for id in attached {
+            let _ = AttachThreadInput(id, current_thread_id, false);
+        }
 
         if success.as_bool() {
             Ok(())

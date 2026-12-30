@@ -64,19 +64,19 @@ export class Custom extends AbstractOpenAI {
     }
 
     async getAPIModel(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         return settings.customAPIModel
     }
     async getAPIKey(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         return settings.customAPIKey
     }
     async getAPIURL(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         return settings.customAPIURL
     }
     async getAPIURLPath(): Promise<string> {
-        const settings = await getSettings()
+        const settings = this.settings ?? (await getSettings())
         // If the base URL already carries the full endpoint path (some
         // gateways hand out complete URLs like https://host/v1/chat/completions),
         // don't append the path a second time.

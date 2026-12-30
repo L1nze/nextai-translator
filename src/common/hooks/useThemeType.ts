@@ -1,18 +1,8 @@
-import useSWR from 'swr'
-import { getSettings } from '../utils'
+/** """主题和业务设置复用同一份 SWR 快照。""" */
+import { useSettings } from './useSettings'
 
-export const useThemeType = () => {
-    const { data: themeType, mutate: refreshThemeType } = useSWR(
-        'themeType',
-        async () => {
-            const settings = await getSettings()
-            return settings.themeType
-        },
-        { suspense: true }
-    )
-
-    return {
-        themeType: themeType ?? 'light',
-        refreshThemeType,
-    }
+/** Read the preferred theme without a second settings request. */
+export function useThemeType() {
+    const { settings } = useSettings()
+    return { themeType: settings.themeType ?? 'light' }
 }

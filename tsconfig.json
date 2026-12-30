@@ -28,8 +28,6 @@
         "src/tauri",
         "src-tauri",
         "vite.config*.ts",
-        ".eslintrc.js",
-        "playwright.config.ts",
-        "e2e"
+        ".eslintrc.js"
     ]
 }

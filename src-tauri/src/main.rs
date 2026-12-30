@@ -5,15 +5,19 @@
 
 mod ax_context;
 mod config;
-mod fetch;
+mod config_file;
 mod insertion;
 mod lang;
 mod ocr;
 mod panic_hook;
+mod pending_input;
+mod shortcuts;
 mod tray;
 mod tts;
 mod utils;
 mod windows;
+#[cfg(target_os = "windows")]
+mod windows_context;
 mod writing;
 
 use config::get_config;
@@ -34,7 +38,6 @@ use windows::{get_translator_window, CheckUpdateEvent, CheckUpdateResultEvent};
 
 use crate::ax_context::{read_ax_context_narrow, read_ax_context_wide};
 use crate::config::{clear_config_cache, get_config_content, ConfigUpdatedEvent};
-use crate::fetch::fetch_stream;
 use crate::lang::detect_lang;
 use crate::ocr::{cut_image, finish_ocr, screenshot, start_ocr};
 use crate::tts::synthesize_local_tts;
@@ -42,9 +45,10 @@ use crate::windows::{
     get_translator_window_always_on_top, get_writing_indicator_pending_lang,
     hide_inline_lookup_window, hide_quick_translator_window, hide_translator_window,
     hide_writing_indicator, recover_webview_visibility, show_action_manager_window,
-    show_history_window, show_inline_lookup_window_command, show_quick_translator_window_command, show_translator_window_command,
-    show_translator_window_with_selected_text_command, show_updater_window,
-    show_writing_indicator, HISTORY_WIN_NAME, SETTINGS_WIN_NAME, TRANSLATOR_WIN_NAME,
+    show_history_window, show_inline_lookup_window_command, show_quick_translator_window_command,
+    show_translator_window_command, show_translator_window_with_selected_text_command,
+    show_updater_window, show_writing_indicator, HISTORY_WIN_NAME, SETTINGS_WIN_NAME,
+    TRANSLATOR_WIN_NAME,
 };
 use crate::writing::{finish_writing, write_to_input, writing_command};
 
@@ -129,7 +133,7 @@ fn query_accessibility_permissions() -> bool {
 
 #[cfg(not(target_os = "macos"))]
 fn query_accessibility_permissions() -> bool {
-    return true;
+    true
 }
 
 #[inline]
@@ -137,8 +141,7 @@ fn launch_ipc_server(server: &Server) {
     for mut req in server.incoming_requests() {
         let mut selected_text = String::new();
         if req.as_reader().read_to_string(&mut selected_text).is_err() {
-            let _ = req
-                .respond(HttpResponse::from_string("bad request").with_status_code(400));
+            let _ = req.respond(HttpResponse::from_string("bad request").with_status_code(400));
             continue;
         }
         let use_compact = config::get_config()
@@ -191,7 +194,9 @@ fn on_mouse_event(event: &mouce::common::MouseEvent) {
                 .map(|d| d.as_millis())
                 .unwrap_or(0);
             let mut is_text_selected_event = false;
-            let Ok((x, y)) = windows::get_mouse_location() else { return; };
+            let Ok((x, y)) = windows::get_mouse_location() else {
+                return;
+            };
             let (prev_release_x, prev_release_y) = { *PREVIOUS_RELEASE_POSITION.lock() };
             {
                 *PREVIOUS_RELEASE_POSITION.lock() = (x, y);
@@ -264,24 +269,24 @@ fn on_mouse_event(event: &mouce::common::MouseEvent) {
                         }
                     }
 
-                let _lock = RELEASE_THREAD_ID.lock();
-                let selected_text = windows::read_selected_text();
-                if !selected_text.is_empty() {
-                    {
-                        *SELECTED_TEXT.lock() = selected_text;
+                    let _lock = RELEASE_THREAD_ID.lock();
+                    let selected_text = windows::read_selected_text();
+                    if !selected_text.is_empty() {
+                        {
+                            *SELECTED_TEXT.lock() = selected_text;
+                        }
+                        // Selection icons are disabled by the settings migration;
+                        // global-hotkey translation remains available.
+                        let show_selection_icon = config::get_config()
+                            .ok()
+                            .and_then(|c| c.show_selection_icon)
+                            .unwrap_or(true);
+                        if show_selection_icon {
+                            windows::show_thumb(x, y);
+                        }
+                    } else {
+                        windows::close_thumb();
                     }
-                    // Selection icons are disabled by the settings migration;
-                    // global-hotkey translation remains available.
-                    let show_selection_icon = config::get_config()
-                        .ok()
-                        .and_then(|c| c.show_selection_icon)
-                        .unwrap_or(true);
-                    if show_selection_icon {
-                        windows::show_thumb(x, y);
-                    }
-                } else {
-                    windows::close_thumb();
-                }
                 });
             } else {
                 windows::close_thumb();
@@ -337,9 +342,7 @@ fn bind_mouse_hook() {
         // the whole process. catch_unwind is the last line of defense (the
         // panic hook has already written the panic to the log file) and
         // keeps the hook chain alive.
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            on_mouse_event(event)
-        }));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| on_mouse_event(event)));
     }));
 
     match hook_result {
@@ -352,42 +355,20 @@ fn bind_mouse_hook() {
     }
 }
 
-fn main() {
-    // Install first, before anything can panic: release builds have no
-    // console, so the hook is the only way a panic leaves a trace.
-    panic_hook::install();
-
-    // Without a working WebView2 Runtime not a single window can be created,
-    // so the app would only ever flash a frame and abort (discussion #1907).
-    // Fail up front with an actionable dialog instead.
-    #[cfg(target_os = "windows")]
-    if let Err(err) = tauri::webview_version() {
-        crate::windows::show_webview2_broken_dialog(&err.to_string());
-        std::process::exit(1);
-    }
-
-    let _ = init_tokio_runtime();
-    let silently = env::args().any(|arg| arg == "--silently");
-
-    let mut sys = System::new();
-    sys.refresh_cpu(); // Refreshing CPU information.
-    if let Some(cpu) = sys.cpus().first() {
-        let vendor_id = cpu.vendor_id().to_string();
-        *CPU_VENDOR.lock() = vendor_id;
-    }
-
-    let specta_builder = tauri_specta::Builder::<tauri::Wry>::new()
+/// Register desktop commands and typed events.
+fn ipc_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             get_config_content,
+            config::save_config,
+            pending_input::take_pending_input,
             get_update_result,
-            clear_config_cache,
             show_translator_window_command,
             show_translator_window_with_selected_text_command,
             show_action_manager_window,
             show_history_window,
             show_updater_window,
             get_translator_window_always_on_top,
-            fetch_stream,
             writing_command,
             write_to_input,
             finish_writing,
@@ -417,8 +398,44 @@ fn main() {
             PinnedFromWindowEvent,
             PinnedFromTrayEvent,
             ConfigUpdatedEvent
-        ]);
+        ])
+}
 
+/// Regenerate the IPC bindings without opening the app.
+#[cfg(debug_assertions)]
+#[test]
+#[ignore = "regenerates src/tauri/bindings.ts"]
+fn export_bindings() {
+    ipc_builder()
+        .export(Typescript::default(), "../src/tauri/bindings.ts")
+        .unwrap();
+}
+
+fn main() {
+    // Install first, before anything can panic: release builds have no
+    // console, so the hook is the only way a panic leaves a trace.
+    panic_hook::install();
+
+    // Without a working WebView2 Runtime not a single window can be created,
+    // so the app would only ever flash a frame and abort (discussion #1907).
+    // Fail up front with an actionable dialog instead.
+    #[cfg(target_os = "windows")]
+    if let Err(err) = tauri::webview_version() {
+        crate::windows::show_webview2_broken_dialog(&err.to_string());
+        std::process::exit(1);
+    }
+
+    let _ = init_tokio_runtime();
+    let silently = env::args().any(|arg| arg == "--silently");
+
+    let mut sys = System::new();
+    sys.refresh_cpu(); // Refreshing CPU information.
+    if let Some(cpu) = sys.cpus().first() {
+        let vendor_id = cpu.vendor_id().to_string();
+        *CPU_VENDOR.lock() = vendor_id;
+    }
+
+    let specta_builder = ipc_builder();
     #[cfg(debug_assertions)]
     specta_builder
         .export(
@@ -459,9 +476,14 @@ fn main() {
             specta_builder_setup.mount_events(app);
             let app_handle = app.handle();
             APP_HANDLE.get_or_init(|| app.handle().clone());
-            tray::create_tray(&app_handle)?;
+            tray::create_tray(app_handle)?;
             app_handle.plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
             app_handle.plugin(tauri_plugin_updater::Builder::new().build())?;
+            // Hotkeys must be owned by the Rust process: on a silent start
+            // (`--silently`, i.e. autostart) no webview is created to
+            // register them, so until the user opened a window once every
+            // hotkey was dead.
+            shortcuts::register_shortcuts_at_startup(app_handle);
             // Pre-create the thumb window only when the app was launched
             // explicitly. On autostart (`--silently`, typically right after
             // boot) every synchronous WebView2 creation in setup runs on the
@@ -663,11 +685,7 @@ fn main() {
                             eprintln!("Error recreating tray: {}", e);
                         }
                         let config = get_config().unwrap_or_default();
-                        if config.automatic_check_for_updates.is_none()
-                            || config
-                                .automatic_check_for_updates
-                                .is_some_and(|x| x == true)
-                        {
+                        if config.automatic_check_for_updates.unwrap_or(true) {
                             tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                             show_updater_window();
                         }

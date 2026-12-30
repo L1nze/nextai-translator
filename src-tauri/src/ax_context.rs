@@ -261,7 +261,17 @@ fn read_wide_impl(mouse_x: i32, mouse_y: i32) -> AxContext {
     macos_impl::read_wide(mouse_x, mouse_y)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+fn read_narrow_impl(_: i32, _: i32) -> AxContext {
+    crate::windows_context::narrow()
+}
+
+#[cfg(target_os = "windows")]
+fn read_wide_impl(_: i32, _: i32) -> AxContext {
+    crate::windows_context::wide()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn read_narrow_impl(mouse_x: i32, mouse_y: i32) -> AxContext {
     AxContext {
         mouse_x,
@@ -270,7 +280,7 @@ fn read_narrow_impl(mouse_x: i32, mouse_y: i32) -> AxContext {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn read_wide_impl(mouse_x: i32, mouse_y: i32) -> AxContext {
     AxContext {
         mouse_x,

@@ -55,35 +55,6 @@ pub fn select_all(_enigo: &mut Enigo) {
 pub static INPUT_LOCK: Mutex<()> = Mutex::new(());
 
 #[cfg(not(target_os = "macos"))]
-pub fn left_arrow_click(enigo: &mut Enigo, n: usize) {
-    let _guard = INPUT_LOCK.lock();
-
-    for _ in 0..n {
-        let _ = enigo.key(Key::LeftArrow, Direction::Click);
-    }
-}
-
-#[cfg(target_os = "macos")]
-pub fn left_arrow_click(_enigo: &mut Enigo, n: usize) {
-    let _guard = INPUT_LOCK.lock();
-
-    let apple_script = APP_HANDLE
-        .get()
-        .unwrap()
-        .path()
-        .resolve("resources/left.applescript", BaseDirectory::Resource)
-        .expect("failed to resolve left.applescript");
-
-    std::process::Command::new("osascript")
-        .arg(apple_script)
-        .arg(n.to_string())
-        .spawn()
-        .expect("failed to run applescript")
-        .wait()
-        .expect("failed to wait");
-}
-
-#[cfg(not(target_os = "macos"))]
 pub fn right_arrow_click(enigo: &mut Enigo, n: usize) {
     let _guard = INPUT_LOCK.lock();
 
@@ -102,35 +73,6 @@ pub fn right_arrow_click(_enigo: &mut Enigo, n: usize) {
         .path()
         .resolve("resources/right.applescript", BaseDirectory::Resource)
         .expect("failed to resolve right.applescript");
-
-    std::process::Command::new("osascript")
-        .arg(apple_script)
-        .arg(n.to_string())
-        .spawn()
-        .expect("failed to run applescript")
-        .wait()
-        .expect("failed to wait");
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn backspace_click(enigo: &mut Enigo, n: usize) {
-    let _guard = INPUT_LOCK.lock();
-
-    for _ in 0..n {
-        let _ = enigo.key(Key::Backspace, Direction::Click);
-    }
-}
-
-#[cfg(target_os = "macos")]
-pub fn backspace_click(_enigo: &mut Enigo, n: usize) {
-    let _guard = INPUT_LOCK.lock();
-
-    let apple_script = APP_HANDLE
-        .get()
-        .unwrap()
-        .path()
-        .resolve("resources/backspace.applescript", BaseDirectory::Resource)
-        .expect("failed to resolve backspace.applescript");
 
     std::process::Command::new("osascript")
         .arg(apple_script)
@@ -571,23 +513,11 @@ fn get_focused_element_frame_by_ax() -> Result<CGRect, Box<dyn std::error::Error
     Ok(CGRect::new(&position, &size))
 }
 
-pub fn send_text(text: String) {
-    match APP_HANDLE.get() {
-        Some(handle) => handle.emit("change-text", text).unwrap_or_default(),
-        None => {}
-    }
-}
+pub use crate::pending_input::{send_text, writing_text};
 
-pub fn writing_text(text: String) {
-    match APP_HANDLE.get() {
-        Some(handle) => handle.emit("writing-text", text).unwrap_or_default(),
-        None => {}
-    }
-}
-
+/// Notify the renderer after a summon.
 pub fn show() {
-    match APP_HANDLE.get() {
-        Some(handle) => handle.emit("show", "").unwrap_or_default(),
-        None => {}
+    if let Some(handle) = APP_HANDLE.get() {
+        let _ = handle.emit("show", "");
     }
 }

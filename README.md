@@ -1,13 +1,12 @@
 # NextAI Translator
 
-A Windows desktop translation tool. Select text in any app and press the
-global hotkey to translate it in place.
+A Windows desktop translation tool. Record and save a hotkey in Settings,
+then select text in another app and press the hotkey to translate it.
 
 ## Features
 
--   Global-hotkey translation of selected text (`Ctrl+T` by default)
--   Selection icon: click it to translate the highlighted text
--   Quick Translator overlay and compact inline-lookup mode
+-   Global-hotkey translation of selected text
+-   Quick Translator uses selected text or the word and line under the pointer in apps that support Windows UI Automation
 -   Screenshot OCR translation
 -   Writing mode: translate text into any input box while typing
 -   Text-to-speech playback
@@ -24,9 +23,11 @@ pnpm build      # package; installer lands in release/
 pnpm release <version> [notes]   # signed release artifacts in release/v<version>/
 ```
 
-Requires Node 18+, pnpm 9, Rust, and the Tauri 2 system prerequisites.
+Use Node 22, pnpm 9.1.3, stable Rust, MSVC, and WebView2.
 
 ## Updates
+
+Pushing a `vX.Y.Z` tag runs the Windows checks and publishes the signed installer and `latest.json`. Configure the `TAURI_SIGNING_PRIVATE_KEY` repository secret and, if needed, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 The app checks this repository's releases for updates. The updater signing
 key lives at `src-tauri/keys/updater.key` — never commit it, and keep a

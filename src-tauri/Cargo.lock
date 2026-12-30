@@ -171,6 +171,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-specta",
  "tauri-utils",
+ "tempfile",
  "text-diff",
  "tiny_http",
  "tokio",

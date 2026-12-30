@@ -29,7 +29,7 @@ export class GoogleTranslate extends AbstractFreeMT {
             label: this.serviceName,
             chunk: 1400,
             max: 10000,
-            makeChunkTranslator: async () => {
+            makeChunkTranslator: async (signal) => {
                 const target = googleTargetLang(req.toLang)
                 return async (chunk) => {
                     const url =
@@ -39,7 +39,7 @@ export class GoogleTranslate extends AbstractFreeMT {
                         googleTk(chunk) +
                         '&q=' +
                         encodeURIComponent(chunk)
-                    const data = await fetchJson(this.serviceName, url, { method: 'GET' })
+                    const data = await fetchJson(this.serviceName, url, { method: 'GET', signal })
                     return parseGoogleFreeText(data)
                 }
             },

@@ -270,7 +270,7 @@ fn do_write_to_input(enigo: &mut Enigo, text: String, animation: bool) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 #[specta::specta]
 pub fn write_to_input(text: String) {
     let mut enigo = match Enigo::new(&Settings::default()) {
@@ -328,13 +328,16 @@ pub fn finish_writing() {
                 debug_println!("[writing] emitted writing-indicator-finish");
             }
             Err(e) => {
-                debug_println!("[writing] FAILED to emit finish: {:?}", e);
+                eprintln!("[writing] FAILED to emit finish: {:?}", e);
             }
         }
 
         let handle_clone = handle.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(700));
+            if *IS_WRITING.lock() {
+                return;
+            }
             *crate::windows::WRITING_INDICATOR_PENDING_LANG.lock() = None;
             if let Some(window) =
                 handle_clone.get_webview_window(crate::windows::WRITING_INDICATOR_WIN_NAME)

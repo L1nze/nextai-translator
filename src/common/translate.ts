@@ -1,9 +1,10 @@
 /* eslint-disable camelcase */
-import { v4 as uuidv4 } from 'uuid'
+import { ISettings } from './types'
+export { QuoteProcessor } from './quoteProcessor'
 import { getLangConfig, getLangName, LangCode } from '../common/lang'
-import { Action } from './internal-services/db'
+import { Action } from './services/db'
 import { codeBlock, oneLine, oneLineTrim } from 'common-tags'
-import { FREE_MT_PROVIDERS, getEngine } from './engines'
+import { FALLBACK_PROVIDER, FREE_MT_PROVIDERS, getEngine, providerToEngine } from './engines'
 import { getSettings } from './utils'
 
 export type TranslateMode = 'translate' | 'polishing' | 'summarize' | 'analyze' | 'explain-code' | 'big-bang'
@@ -65,161 +66,37 @@ export const isAWord = (langCode: string, text: string) => {
     return iterator.next().value?.segment === text
 }
 
-export class QuoteProcessor {
-    private quote: string
-    public quoteStart: string
-    public quoteEnd: string
-    private prevQuoteStartBuffer: string
-    private prevQuoteEndBuffer: string
-
-    constructor() {
-        this.quote = uuidv4().replace(/-/g, '').slice(0, 4)
-        this.quoteStart = `<${this.quote}>`
-        this.quoteEnd = `</${this.quote}>`
-        this.prevQuoteStartBuffer = ''
-        this.prevQuoteEndBuffer = ''
-    }
-
-    public processText(text: string): string {
-        const deltas = text.split('')
-        const targetPieces = deltas.map((delta) => this.processTextDelta(delta))
-        return targetPieces.join('')
-    }
-
-    private processTextDelta(textDelta: string): string {
-        if (textDelta === '') {
-            return ''
-        }
-        if (textDelta.trim() === this.quoteEnd) {
-            return ''
-        }
-        let result = textDelta
-        // process quote start
-        let quoteStartBuffer = this.prevQuoteStartBuffer
-        // console.debug('\n\n')
-        // console.debug('---- process quote start -----')
-        // console.debug('textDelta', textDelta)
-        // console.debug('this.quoteStartbuffer', this.quoteStartBuffer)
-        // console.debug('start loop:')
-        let startIdx = 0
-        for (let i = 0; i < textDelta.length; i++) {
-            const char = textDelta[i]
-            // console.debug(`---- i: ${i} startIdx: ${startIdx} ----`)
-            // console.debug('char', char)
-            // console.debug('quoteStartBuffer', quoteStartBuffer)
-            // console.debug('result', result)
-            if (char === this.quoteStart[quoteStartBuffer.length]) {
-                if (this.prevQuoteStartBuffer.length > 0) {
-                    if (i === startIdx) {
-                        quoteStartBuffer += char
-                        result = textDelta.slice(i + 1)
-                        startIdx += 1
-                    } else {
-                        result = this.prevQuoteStartBuffer + textDelta
-                        quoteStartBuffer = ''
-                        break
-                    }
-                } else {
-                    quoteStartBuffer += char
-                    result = textDelta.slice(i + 1)
-                }
-            } else {
-                if (quoteStartBuffer.length === this.quoteStart.length) {
-                    quoteStartBuffer = ''
-                    break
-                }
-                if (quoteStartBuffer.length > 0) {
-                    result = this.prevQuoteStartBuffer + textDelta
-                    quoteStartBuffer = ''
-                    break
-                }
-            }
-        }
-        // console.debug('end loop!')
-        this.prevQuoteStartBuffer = quoteStartBuffer
-        // console.debug('result', result)
-        // console.debug('this.quoteStartBuffer', this.quoteStartBuffer)
-        // console.debug('---- end of process quote start -----')
-        textDelta = result
-        // process quote end
-        let quoteEndBuffer = this.prevQuoteEndBuffer
-        // console.debug('\n\n')
-        // console.debug('---- start process quote end -----')
-        // console.debug('textDelta', textDelta)
-        // console.debug('this.quoteEndBuffer', this.quoteEndBuffer)
-        // console.debug('start loop:')
-        let endIdx = 0
-        for (let i = 0; i < textDelta.length; i++) {
-            const char = textDelta[i]
-            // console.debug(`---- i: ${i}, endIdx: ${endIdx} ----`)
-            // console.debug('char', char)
-            // console.debug('quoteEndBuffer', quoteEndBuffer)
-            // console.debug('result', result)
-            if (char === this.quoteEnd[quoteEndBuffer.length]) {
-                if (this.prevQuoteEndBuffer.length > 0) {
-                    if (i === endIdx) {
-                        quoteEndBuffer += char
-                        result = textDelta.slice(i + 1)
-                        endIdx += 1
-                    } else {
-                        result = this.prevQuoteEndBuffer + textDelta
-                        quoteEndBuffer = ''
-                        break
-                    }
-                } else {
-                    quoteEndBuffer += char
-                    result = textDelta.slice(0, textDelta.length - quoteEndBuffer.length)
-                }
-            } else {
-                if (quoteEndBuffer.length === this.quoteEnd.length) {
-                    quoteEndBuffer = ''
-                    break
-                }
-                if (quoteEndBuffer.length > 0) {
-                    result = this.prevQuoteEndBuffer + textDelta
-                    quoteEndBuffer = ''
-                    break
-                }
-            }
-        }
-        // console.debug('end loop!')
-        this.prevQuoteEndBuffer = quoteEndBuffer
-        // console.debug('totally result', result)
-        // console.debug('this.quoteEndBuffer', this.quoteEndBuffer)
-        // console.debug('---- end of process quote end -----')
-        return result
-    }
-}
-
 const chineseLangCodes = ['zh-Hans', 'zh-Hant', 'lzh', 'yue', 'jdbhw', 'xdbhw']
 
-export async function translate(query: TranslateQuery) {
+/** Resolve the provider and model once for this request. */
+export async function getTranslationPlan(query: TranslateQuery, settings: ISettings) {
+    const action = query.mode === 'big-bang' ? undefined : query.action
+    const summary = query.mode === 'polishing' || query.mode === 'summarize'
+    const separate = summary && settings.polishingSummarizeUseSeparateProvider
+    const modeProvider = separate ? settings.polishingSummarizeProvider : undefined
+    const selected = action?.provider || modeProvider || settings.provider
+    const provider = Object.prototype.hasOwnProperty.call(providerToEngine, selected) ? selected : FALLBACK_PROVIDER
+    const engine = getEngine(provider, settings)
+    const free = FREE_MT_PROVIDERS.has(provider)
+    const modeModel = separate && modeProvider === provider ? settings.polishingSummarizeAPIModel : undefined
+    const override = free ? undefined : action?.apiModel || modeModel
+    const model = override || (await engine.getModel())
+    const endpoint = provider === 'Custom' ? [settings.customAPIURL, settings.customAPIURLPath] : undefined
+    const thinking = summary && !!settings.polishingSummarizeThinkingEnabled
+    return { engine, provider, model, endpoint, thinking, free }
+}
+
+export type TranslationPlan = Awaited<ReturnType<typeof getTranslationPlan>>
+
+/** Build prompts and dispatch to the selected engine. */
+export async function translate(query: TranslateQuery, plan?: TranslationPlan) {
+    const route = plan ?? (await getTranslationPlan(query, await getSettings()))
+    if (query.signal.aborted) return
     let rolePrompt = ''
     let commandPrompt = ''
     let contentPrompt = query.text
     let isWordMode = false
-
-    const settings = await getSettings()
-
-    // Provider resolution: per-action override first, then the single shared
-    // polishing / summarize provider (kept apart from the global provider
-    // so a free-MT global provider never breaks those LLM-only modes), then
-    // the global provider.
-    const useSeparatePolishingSummarize =
-        (query.mode === 'polishing' || query.mode === 'summarize') && settings.polishingSummarizeUseSeparateProvider
-    const modeProvider = useSeparatePolishingSummarize ? settings.polishingSummarizeProvider : undefined
-    const effectiveProvider = (query.mode !== 'big-bang' && query.action?.provider) || modeProvider || settings.provider
-    // Same precedence for the model: per-action override, then the shared
-    // polishing / summarize model (empty string falls through to the
-    // provider's default model inside the engine), then the provider default.
-    const modeModel = useSeparatePolishingSummarize ? settings.polishingSummarizeAPIModel : undefined
-    const effectiveModel = query.mode !== 'big-bang' ? query.action?.apiModel || modeModel || undefined : undefined
-
-    // Free machine-translation services are translation-only: they receive
-    // the raw text via `sourceText` and never see an LLM prompt, so the
-    // whole prompt-building pipeline below is skipped for them. Summarize /
-    // polishing / analysis actions must run on a regular LLM provider.
-    const isFreeMTProvider = FREE_MT_PROVIDERS.has(effectiveProvider)
+    const isFreeMTProvider = route.free
 
     if (query.mode === 'big-bang') {
         rolePrompt = oneLine`
@@ -235,12 +112,9 @@ export async function translate(query: TranslateQuery) {
         const targetLangCode = query.detectTo
         const sourceLangName = getLangName(sourceLangCode)
         const targetLangName = getLangName(targetLangCode)
-        console.debug('sourceLang', sourceLangName)
-        console.debug('targetLang', targetLangName)
         const toChinese = chineseLangCodes.indexOf(targetLangCode) >= 0
         const targetLangConfig = getLangConfig(targetLangCode)
         const sourceLangConfig = getLangConfig(sourceLangCode)
-        console.debug('Source language is', sourceLangConfig)
         rolePrompt = targetLangConfig.rolePrompt
 
         switch (query.action.mode) {
@@ -417,12 +291,11 @@ If you understand, say "yes", and then we will begin.`
         commandPrompt = `Only reply the result and nothing else. ${commandPrompt}:\n\n${contentPrompt.trimEnd()}`
     }
 
-    const engine = getEngine(effectiveProvider)
-    await engine.sendMessage({
+    await route.engine.sendMessage({
         signal: query.signal,
         rolePrompt,
         commandPrompt,
-        modelOverride: effectiveModel,
+        modelOverride: route.free ? undefined : route.model,
         sourceText: query.text,
         fromLang: query.mode === 'big-bang' ? undefined : query.detectFrom,
         toLang: query.mode === 'big-bang' ? undefined : query.detectTo,

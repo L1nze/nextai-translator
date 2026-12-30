@@ -1,76 +1,24 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
+/** """Provide userscript settings and HTTP access.""" */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { IBrowser } from '../types'
+import { ISettingsStorage } from '../types'
 
-class BrowserStorageSync {
-    async get(keys: string[]): Promise<Record<string, any>> {
-        const result: Record<string, any> = {}
+export const userscriptStorage: ISettingsStorage = {
+    /** Read requested values from the script manager. */
+    async get(keys) {
+        const result: Record<string, unknown> = {}
         for (const key of keys) {
             result[key] = await GM.getValue(key, null)
         }
         return result
-    }
+    },
 
-    async set(items: Record<string, any>): Promise<void> {
-        Object.entries(items).forEach(async ([key, value]) => {
-            value && (await GM.setValue(key, value))
-        })
-    }
+    /** Save values through the script manager. */
+    async set(items) {
+        for (const [key, value] of Object.entries(items)) {
+            if (value !== undefined) await GM.setValue(key, value)
+        }
+    },
 }
-
-class BrowserStorage {
-    sync: BrowserStorageSync
-
-    constructor() {
-        this.sync = new BrowserStorageSync()
-    }
-}
-
-class BrowserRuntimeOnMessage {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    addListener(_callback: (message: any, sender: any, sendResponse: any) => void): void {}
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    removeListener(_callback: (message: any, sender: any, sendResponse: any) => void): void {}
-}
-
-class BrowserRuntime {
-    onMessage: BrowserRuntimeOnMessage
-
-    constructor() {
-        this.onMessage = new BrowserRuntimeOnMessage()
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    sendMessage(_message: any): void {}
-
-    getURL(path: string): string {
-        return GM_getResourceURL(path)
-    }
-}
-
-class BrowserI18n {
-    detectLanguage(_text: string): Promise<{ languages: { language: string; percentage: number }[] }> {
-        return new Promise((resolve) => {
-            resolve({
-                languages: [],
-            })
-        })
-    }
-}
-
-class Browser implements IBrowser {
-    storage: BrowserStorage
-    runtime: BrowserRuntime
-    i18n: BrowserI18n
-
-    constructor() {
-        this.storage = new BrowserStorage()
-        this.runtime = new BrowserRuntime()
-        this.i18n = new BrowserI18n()
-    }
-}
-
-export const userscriptBrowser = new Browser()
 
 async function getStreamText(stream: ReadableStream) {
     const reader = stream.getReader()

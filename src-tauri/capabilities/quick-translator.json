@@ -1,0 +1,11 @@
+{
+  "identifier": "quick-translator",
+  "windows": ["quick_translator"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-is-visible",
+    "core:window:allow-start-dragging",
+    {"identifier": "http:default", "allow": [{"url":"https://*:*"},{"url":"http://*:*"}]}
+  ]
+}

@@ -1,0 +1,176 @@
+/* """独立滚动的历史记录窗口与快速筛选栏。""" */
+.nt-history {
+    display: grid;
+    height: 100vh;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.nt-history > header,
+.nt-meta,
+.nt-filter,
+.nt-search,
+.nt-history footer,
+.nt-history footer button,
+.nt-meta b {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.nt-history > header {
+    min-height: 40px;
+    padding: 12px var(--nt-pad) 8px;
+    background: var(--nt-panel);
+}
+.nt-history > header > * {
+    pointer-events: none;
+}
+.nt-history > header svg {
+    color: var(--nt-accent);
+    font-size: 20px;
+}
+.nt-history h1 {
+    margin: 0;
+    font-weight: 650;
+    font-size: 19px;
+}
+.nt-filter {
+    padding: 2px var(--nt-pad) 16px;
+    border-bottom: 1px solid var(--nt-line);
+    background: var(--nt-panel);
+}
+.nt-filter select,
+.nt-search {
+    height: 36px;
+    border-radius: 9px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--nt-muted);
+    background: var(--nt-bg);
+    border: 1px solid var(--nt-line);
+}
+.nt-filter select {
+    width: 28%;
+    max-width: 222px;
+}
+.nt-search {
+    flex: 1;
+    min-width: 0;
+}
+.nt-search input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    outline: none;
+    border: 0;
+    color: var(--nt-ink);
+}
+.nt-search:focus-within {
+    border-color: var(--nt-stroke);
+}
+.nt-records {
+    overflow-y: auto;
+    padding: 16px var(--nt-pad);
+}
+.nt-records article {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 135px;
+    box-sizing: border-box;
+    border: 1px solid var(--nt-line);
+    border-radius: 14px;
+    padding: 8px 16px 12px;
+    background: var(--nt-panel);
+    box-shadow: var(--nt-shadow);
+    margin-bottom: 12px;
+}
+.nt-records article:hover {
+    border-color: var(--nt-stroke);
+}
+.nt-meta {
+    font-size: 12px;
+    color: var(--nt-muted);
+    flex-wrap: wrap;
+    gap: 9px;
+}
+.nt-meta b {
+    color: var(--nt-accent);
+    font-weight: 600;
+    gap: 5px;
+}
+.nt-meta time {
+    color: var(--nt-faint);
+}
+.nt-meta .nt-tools {
+    margin-left: auto;
+    gap: 1px;
+}
+.nt-meta .nt-tool svg {
+    width: 15px;
+    height: 15px;
+}
+.nt-meta .nt-tool:last-child:hover {
+    color: var(--nt-danger);
+}
+.nt-record {
+    cursor: pointer;
+}
+.nt-record p {
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    margin: 0;
+    user-select: text;
+    padding-top: 5px;
+}
+.nt-record p:first-child {
+    color: var(--nt-muted);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--nt-edge);
+}
+.nt-record p + p {
+    padding-top: 8px;
+}
+.nt-history footer {
+    background: var(--nt-panel);
+    border-top: 1px solid var(--nt-line);
+    padding: 12px var(--nt-pad);
+    justify-content: space-between;
+    color: var(--nt-muted);
+    font-size: 13px;
+}
+.nt-history footer button {
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 9px;
+}
+.nt-history footer button:first-child:hover:not(:disabled) {
+    color: var(--nt-danger);
+}
+.nt-history footer button:last-child {
+    background: var(--nt-soft);
+    color: var(--nt-accent);
+    font-weight: 600;
+}
+.nt-no-items {
+    height: 85%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--nt-muted);
+}
+.nt-no-items svg {
+    width: 42px;
+    height: 42px;
+    color: var(--nt-stroke);
+}
+@media (max-width: 540px) {
+    .nt-filter .nt-tool span,
+    .nt-meta > span {
+        display: none;
+    }
+    .nt-meta {
+        gap: 5px;
+    }
+}

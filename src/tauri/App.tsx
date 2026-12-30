@@ -1,5 +1,7 @@
 /* eslint-disable camelcase */
-import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { mutate } from 'swr'
+import { events } from './bindings'
+import { Suspense, useEffect, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 
 // Every window loads only its own chunk: they share one WebView asset origin,
@@ -25,6 +27,14 @@ const windowsMap: Record<string, LazyExoticComponent<ComponentType>> = {
 }
 
 export function App() {
+    useEffect(() => {
+        const listener = events.configUpdatedEvent.listen(() => {
+            void mutate('settings')
+        })
+        return () => {
+            void listener.then((stop) => stop())
+        }
+    }, [])
     const appWindow = WebviewWindow.getCurrent()
     const Window = windowsMap[appWindow.label]
     return <Suspense fallback={null}>{Window ? <Window /> : null}</Suspense>

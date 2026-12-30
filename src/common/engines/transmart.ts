@@ -27,10 +27,11 @@ export class Transmart extends AbstractFreeMT {
             label: this.serviceName,
             chunk: 2000,
             max: 10000,
-            makeChunkTranslator: async () => {
+            makeChunkTranslator: async (signal) => {
                 const target = transmartTargetLang(req.toLang)
                 return async (chunk) => {
                     const data = await fetchJson(this.serviceName, 'https://transmart.qq.com/api/imt', {
+                        signal,
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

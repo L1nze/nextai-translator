@@ -53,11 +53,12 @@ export function parseCnkiText(data: unknown): string {
 // safety margin), module-level so all translations share it.
 let cnkiTokenCache = { value: '', at: 0 }
 
-async function getCnkiToken(): Promise<string> {
+async function getCnkiToken(signal: AbortSignal): Promise<string> {
     if (cnkiTokenCache.value && Date.now() - cnkiTokenCache.at < 4 * 60 * 1000) {
         return cnkiTokenCache.value
     }
     const data = await fetchJson('CNKI translate', 'https://dict.cnki.net/fyzs-front-api/getToken', {
+        signal,
         method: 'GET',
         headers: CNKI_BROWSER_HEADERS,
     })
@@ -74,14 +75,15 @@ export class CNKI extends AbstractFreeMT {
             label: this.serviceName,
             chunk: 750,
             max: 4000,
-            makeChunkTranslator: async () => {
+            makeChunkTranslator: async (signal) => {
                 cnkiTargetLang(req.toLang)
-                const token = await getCnkiToken()
+                const token = await getCnkiToken(signal)
                 return async (chunk) => {
                     const data = await fetchJson(
                         this.serviceName,
                         'https://dict.cnki.net/fyzs-front-api/translate/literaltranslation',
                         {
+                            signal,
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json;charset=UTF-8',

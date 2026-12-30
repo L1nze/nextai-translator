@@ -73,8 +73,6 @@ export function WindowControls() {
         }
         let unlisten: (() => void) | undefined
         let cancelled = false
-        // Dynamic import keeps @tauri-apps/api out of the browser
-        // extension bundles.
         import('@tauri-apps/api/webviewWindow').then(({ WebviewWindow }) => {
             const appWindow = WebviewWindow.getCurrent()
             if (!WINDOW_LABELS_WITH_CONTROLS.has(appWindow.label)) {

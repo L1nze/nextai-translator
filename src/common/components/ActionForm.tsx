@@ -1,18 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import { ICreateActionOption } from '../internal-services/action'
-import { Action } from '../internal-services/db'
+import { Action } from '../services/db'
 import { createForm } from './Form'
 import { Input } from 'baseui-sd/input'
 import { Textarea } from 'baseui-sd/textarea'
 import { Button } from 'baseui-sd/button'
 import { useCallback, useEffect, useState } from 'react'
-import { actionService } from '../services/action'
+import { actionService, ICreateActionOption } from '../services/action'
 import { createUseStyles } from 'react-jss'
 import { IThemedStyleProps } from '../types'
 import { useTheme } from '../hooks/useTheme'
 import { IconPicker } from './IconPicker'
 import { RenderingFormatSelector } from './RenderingFormatSelector'
-import { ProviderSelector } from './Settings'
+import { ProviderSelector } from './settings/ProviderSelector'
 
 const useStyles = createUseStyles({
     placeholder: (props: IThemedStyleProps) => ({
@@ -136,7 +135,16 @@ export function ActionForm(props: IActionFormProps) {
                     <FormItem required name='icon' label={t('Icon')}>
                         <IconPicker />
                     </FormItem>
-                    <FormItem name='rolePrompt' label={`${t('Role Prompt')} (Optional)`} caption={rolePromptCaption}>
+                    <FormItem
+                        name='rolePrompt'
+                        label={`${t('Role Prompt')} (${t('Optional')})`}
+                        caption={
+                            <details>
+                                <summary>{t('Placeholders')}</summary>
+                                {rolePromptCaption}
+                            </details>
+                        }
+                    >
                         <Textarea
                             rows={4}
                             overrides={{
@@ -150,7 +158,17 @@ export function ActionForm(props: IActionFormProps) {
                             resize='vertical'
                         />
                     </FormItem>
-                    <FormItem required name='commandPrompt' label={t('Command Prompt')} caption={commandPromptCaption}>
+                    <FormItem
+                        required
+                        name='commandPrompt'
+                        label={t('Command Prompt')}
+                        caption={
+                            <details>
+                                <summary>{t('Placeholders')}</summary>
+                                {commandPromptCaption}
+                            </details>
+                        }
+                    >
                         <Textarea
                             rows={4}
                             overrides={{

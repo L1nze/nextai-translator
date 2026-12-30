@@ -1,0 +1,147 @@
+/* """动作管理页面布局和拖动反馈。""" */
+.nt-actions > header,
+.nt-action-row,
+.nt-action-icon {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.nt-actions > header {
+    padding: 14px var(--nt-pad);
+    background: var(--nt-panel);
+    position: sticky;
+    top: 0;
+    border-bottom: 1px solid var(--nt-line);
+    z-index: 1;
+}
+.nt-actions > header > svg {
+    font-size: 20px;
+    color: var(--nt-accent);
+}
+.nt-actions h1 {
+    margin: 0 auto 0 0;
+    font-size: 19px;
+    font-weight: 650;
+}
+.nt-action-list {
+    padding: 14px var(--nt-pad);
+    max-width: 800px;
+    margin: auto;
+}
+.nt-action-row {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px 12px;
+    border-radius: 13px;
+    background: var(--nt-panel);
+    border: 1px solid var(--nt-line);
+    box-shadow: var(--nt-shadow);
+    margin: 5px 0;
+}
+.nt-action-row > svg {
+    color: var(--nt-faint);
+    cursor: grab;
+    flex-shrink: 0;
+}
+.nt-action-row:hover {
+    border-color: var(--nt-stroke);
+}
+.nt-action-icon {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--nt-soft);
+    color: var(--nt-accent);
+    flex-shrink: 0;
+}
+.nt-action-copy {
+    flex: 1;
+    min-width: 0;
+    color: var(--nt-ink);
+    font-size: 14px;
+}
+.nt-action-copy strong {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.nt-action-copy small {
+    margin-left: 10px;
+    font-size: 11px;
+    color: var(--nt-accent);
+}
+.nt-action-copy p {
+    color: var(--nt-faint);
+    font-size: 12px;
+    margin: 3px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.nt-action-row .nt-tool {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+.nt-action-row .nt-tool:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.nt-icon-picker {
+    --icon-accent: #5551df;
+    --icon-soft: #efefff;
+    --icon-line: #e1e5ef;
+}
+.nt-icon-picker[data-theme='dark'] {
+    --icon-accent: #b3b0ff;
+    --icon-soft: #333456;
+    --icon-line: #34394c;
+}
+.nt-icon-picker button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    width: 33px;
+    height: 33px;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 7px;
+}
+.nt-icon-picker > button,
+.nt-icon-picker button:hover,
+.nt-icon-picker button[aria-pressed='true'] {
+    color: var(--icon-accent);
+    background: var(--icon-soft);
+}
+.nt-symbols {
+    margin: 8px 0;
+    border: 1px solid var(--icon-line);
+    border-radius: 12px;
+    padding: 8px;
+    width: max-content;
+    max-width: 100%;
+    overflow: auto;
+}
+.nt-symbols label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--icon-line);
+    margin: 0 0 6px;
+    padding: 5px 8px 10px;
+}
+.nt-symbols input {
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    flex: 1;
+    font: inherit;
+    font-size: 13px;
+}
+.nt-symbols p {
+    font-size: 12px;
+}

@@ -3,14 +3,36 @@
 /** user-defined commands **/
 
 export const commands = {
-    async getConfigContent(): Promise<string> {
-        return await TAURI_INVOKE('get_config_content')
+    /**
+     * Read settings without racing another window's save.
+     */
+    async getConfigContent(): Promise<Result<string, string>> {
+        try {
+            return { status: 'ok', data: await TAURI_INVOKE('get_config_content') }
+        } catch (e) {
+            if (e instanceof Error) throw e
+            else return { status: 'error', error: e as any }
+        }
+    },
+    /**
+     * Atomically apply only the changed settings.
+     */
+    async saveConfig(changes: string): Promise<Result<null, string>> {
+        try {
+            return { status: 'ok', data: await TAURI_INVOKE('save_config', { changes }) }
+        } catch (e) {
+            if (e instanceof Error) throw e
+            else return { status: 'error', error: e as any }
+        }
+    },
+    /**
+     * Only the translator can consume the pending input.
+     */
+    async takePendingInput(writing: boolean): Promise<string | null> {
+        return await TAURI_INVOKE('take_pending_input', { writing })
     },
     async getUpdateResult(): Promise<[boolean, UpdateResult | null]> {
         return await TAURI_INVOKE('get_update_result')
-    },
-    async clearConfigCache(): Promise<void> {
-        await TAURI_INVOKE('clear_config_cache')
     },
     async showTranslatorWindowCommand(): Promise<void> {
         await TAURI_INVOKE('show_translator_window_command')
@@ -29,14 +51,6 @@ export const commands = {
     },
     async getTranslatorWindowAlwaysOnTop(): Promise<boolean> {
         return await TAURI_INVOKE('get_translator_window_always_on_top')
-    },
-    async fetchStream(id: string, url: string, optionsStr: string): Promise<Result<string, string>> {
-        try {
-            return { status: 'ok', data: await TAURI_INVOKE('fetch_stream', { id, url, optionsStr }) }
-        } catch (e) {
-            if (e instanceof Error) throw e
-            else return { status: 'error', error: e as any }
-        }
     },
     async writingCommand(): Promise<void> {
         await TAURI_INVOKE('writing_command')
